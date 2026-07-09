@@ -1,0 +1,3 @@
+[workspace]
+members = ["vault-core", "cli"]
+resolver = "2"
