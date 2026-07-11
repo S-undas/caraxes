@@ -1,9 +1,6 @@
 fn main() {
-    let entry = vault_core::PasswordEntry::new(
-        String::from("github.com"),
-        String::from("daenerys"),
-        String::from("dracarys123"),
-    );
+    let master_password = "correct horse battery staple";
+    let hashed = vault_core::hash_master_password(master_password);
 
-    println!("{}", entry);
+    println!("Master password hash: {}", hashed);
 }
