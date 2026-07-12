@@ -1,6 +1,9 @@
 fn main() {
-    let master_password = "correct horse battery staple";
-    let hashed = vault_core::hash_master_password(master_password);
+    let key = [0u8; 32]; // placeholder key for testing
 
-    println!("Master password hash: {}", hashed);
+    let (ciphertext, nonce) = vault_core::encrypt_password(&key, "dracarys123");
+    println!("Encrypted: {:?}", ciphertext);
+
+    let decrypted = vault_core::decrypt_password(&key, &ciphertext, &nonce);
+    println!("Decrypted: {}", decrypted);
 }
