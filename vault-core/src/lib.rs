@@ -62,3 +62,15 @@ pub fn decrypt_password(key: &[u8; 32], ciphertext: &[u8], nonce_bytes: &[u8]) -
 
     String::from_utf8(plaintext).expect("invalid utf8")
 }
+
+pub fn derive_key(password: &str, salt: &[u8]) -> [u8; 32] {
+    let argon2 = Argon2::default();
+    let mut key = [0u8; 32];
+
+    argon2
+        .hash_password_into(password.as_bytes(), salt, &mut key)
+        .expect("failed to derive key");
+
+    key
+}
+
