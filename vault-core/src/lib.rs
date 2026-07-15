@@ -1,10 +1,14 @@
 use std::fmt;
+use std::fs;
 use argon2::{Argon2, PasswordHasher};
 use argon2::password_hash::SaltString;
 use rand_core::OsRng;
 use aes_gcm::{Aes256Gcm, Key, KeyInit, Nonce};
 use aes_gcm::aead::{Aead, OsRng as AesOsRng};
 use aes_gcm::aead::rand_core::RngCore;
+use serde::{Serialize, Deserialize};
+
+#[derive(Serialize, Deserialize)]
 pub struct PasswordEntry {
     pub site: String,
     pub username: String,
@@ -74,3 +78,49 @@ pub fn derive_key(password: &str, salt: &[u8]) -> [u8; 32] {
     key
 }
 
+#[derive(Serialize, Deserialize)]
+pub struct Vault {
+    pub entries: Vec<PasswordEntry>,
+}
+
+impl Vault {
+    pub fn new() -> Vault {
+        Vault { entries: Vec::new() }
+    }
+}
+
+pub fn save_vault(vault: &Vault, key: &[u8; 32], path: &str) {
+    let json = serde_json::to_string(vault).expect("failed to serialize vault");
+    let (ciphertext, nonce) = encrypt_password(key, &json);
+
+    let combined = (nonce, ciphertext);
+    let combined_json = serde_json::to_string(&combined).expect("failed to serialize wrapper");
+
+    fs::write(path, combined_json).expect("failed to write vault file");
+}
+
+pub fn load_vault(key: &[u8; 32], path: &str) -> Vault {
+    let combined_json = fs::read_to_string(path).expect("failed to read vault file");
+    let (nonce, ciphertext): (Vec<u8>, Vec<u8>) =
+        serde_json::from_str(&combined_json).expect("failed to parse vault file");
+
+    let json = decrypt_password(key, &ciphertext, &nonce);
+    serde_json::from_str(&json).expect("failed to deserialize vault")
+}
+
+pub fn generate_salt() -> [u8; 16] {
+    let mut salt = [0u8; 16];
+    OsRng.fill_bytes(&mut salt);
+    salt
+}
+
+pub fn save_salt(salt: &[u8; 16], path: &str) {
+    fs::write(path, salt).expect("failed to write salt file");
+}
+
+pub fn load_salt(path: &str) -> [u8; 16] {
+    let bytes = fs::read(path).expect("failed to read salt file");
+    let mut salt = [0u8; 16];
+    salt.copy_from_slice(&bytes);
+    salt
+}
