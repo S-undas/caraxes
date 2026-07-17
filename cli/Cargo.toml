@@ -5,3 +5,5 @@ edition = "2021"
 
 [dependencies]
 vault-core = { path = "../vault-core" }
+clap = { version = "4", features = ["derive"] }
+rpassword = "7"
