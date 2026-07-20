@@ -18,18 +18,19 @@ enum Commands {
     Delete { site: String },
 }
 
-fn main() {
+fn main() -> Result<(), String> {
     let cli = Cli::parse();
 
     match cli.command {
         Commands::Init => {
-            let master_password = rpassword::prompt_password("Set a master password: ").unwrap();
-           
+            let master_password = rpassword::prompt_password("Set a master password: ")
+                .map_err(|e| e.to_string())?;
+
             let salt = vault_core::generate_salt();
             vault_core::save_salt(&salt, "vault.salt");
 
             let hash = vault_core::hash_master_password(&master_password);
-            std::fs::write("vault.hash", hash).unwrap();
+            std::fs::write("vault.hash", hash).map_err(|e| e.to_string())?;
 
             let key = vault_core::derive_key(&master_password, &salt);
             let vault = vault_core::Vault::new();
@@ -39,12 +40,15 @@ fn main() {
         }
 
         Commands::Add => {
-            let master_password = rpassword::prompt_password("Master password: ").unwrap();
+            let stored_hash = std::fs::read_to_string("vault.hash")
+                .map_err(|_| "No vault found. Run 'caraxes init' first.".to_string())?;
 
-            let stored_hash = std::fs::read_to_string("vault.hash").unwrap();
+            let master_password = rpassword::prompt_password("Master password: ")
+                .map_err(|e| e.to_string())?;
+
             if !vault_core::verify_master_password(&master_password, &stored_hash) {
                 println!("Incorrect master password.");
-                return;
+                return Ok(());
             }
 
             let salt = vault_core::load_salt("vault.salt");
@@ -52,18 +56,19 @@ fn main() {
             let mut vault = vault_core::load_vault(&key, "vault.caraxes");
 
             print!("Site: ");
-            std::io::stdout().flush().unwrap();
+            std::io::stdout().flush().map_err(|e| e.to_string())?;
             let mut site = String::new();
-            std::io::stdin().read_line(&mut site).unwrap();
+            std::io::stdin().read_line(&mut site).map_err(|e| e.to_string())?;
             let site = site.trim().to_string();
 
             print!("Username: ");
-            std::io::stdout().flush().unwrap();
+            std::io::stdout().flush().map_err(|e| e.to_string())?;
             let mut username = String::new();
-            std::io::stdin().read_line(&mut username).unwrap();
+            std::io::stdin().read_line(&mut username).map_err(|e| e.to_string())?;
             let username = username.trim().to_string();
 
-            let password = rpassword::prompt_password("Password: ").unwrap();
+            let password = rpassword::prompt_password("Password: ")
+                .map_err(|e| e.to_string())?;
 
             vault.entries.push(vault_core::PasswordEntry::new(site, username, password));
             vault_core::save_vault(&vault, &key, "vault.caraxes");
@@ -72,12 +77,15 @@ fn main() {
         }
 
         Commands::List => {
-            let master_password = rpassword::prompt_password("Master password: ").unwrap();
+            let stored_hash = std::fs::read_to_string("vault.hash")
+                .map_err(|_| "No vault found. Run 'caraxes init' first.".to_string())?;
 
-            let stored_hash = std::fs::read_to_string("vault.hash").unwrap();
+            let master_password = rpassword::prompt_password("Master password: ")
+                .map_err(|e| e.to_string())?;
+
             if !vault_core::verify_master_password(&master_password, &stored_hash) {
                 println!("Incorrect master password.");
-                return;
+                return Ok(());
             }
 
             let salt = vault_core::load_salt("vault.salt");
@@ -94,12 +102,15 @@ fn main() {
         }
 
         Commands::Get { site } => {
-            let master_password = rpassword::prompt_password("Master password: ").unwrap();
+            let stored_hash = std::fs::read_to_string("vault.hash")
+                .map_err(|_| "No vault found. Run 'caraxes init' first.".to_string())?;
 
-            let stored_hash = std::fs::read_to_string("vault.hash").unwrap();
+            let master_password = rpassword::prompt_password("Master password: ")
+                .map_err(|e| e.to_string())?;
+
             if !vault_core::verify_master_password(&master_password, &stored_hash) {
                 println!("Incorrect master password.");
-                return;
+                return Ok(());
             }
 
             let salt = vault_core::load_salt("vault.salt");
@@ -113,12 +124,15 @@ fn main() {
         }
 
         Commands::Delete { site } => {
-            let master_password = rpassword::prompt_password("Master password: ").unwrap();
+            let stored_hash = std::fs::read_to_string("vault.hash")
+                .map_err(|_| "No vault found. Run 'caraxes init' first.".to_string())?;
 
-            let stored_hash = std::fs::read_to_string("vault.hash").unwrap();
+            let master_password = rpassword::prompt_password("Master password: ")
+                .map_err(|e| e.to_string())?;
+
             if !vault_core::verify_master_password(&master_password, &stored_hash) {
                 println!("Incorrect master password.");
-                return;
+                return Ok(());
             }
 
             let salt = vault_core::load_salt("vault.salt");
@@ -136,4 +150,5 @@ fn main() {
             }
         }
     }
+    Ok(())
 }
