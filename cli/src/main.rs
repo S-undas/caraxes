@@ -14,7 +14,9 @@ enum Commands {
     Init,
     Add,
     List,
+    ListFull,
     Get { site: String },
+    Update { site: String },
     Delete { site: String },
 }
 
@@ -101,6 +103,31 @@ fn main() -> Result<(), String> {
             }
         }
 
+        Commands::ListFull => {
+            let stored_hash = std::fs::read_to_string("vault.hash")
+                .map_err(|_| "No vault found. Run 'caraxes init' first.".to_string())?;
+
+            let master_password = rpassword::prompt_password("Master password: ")
+                .map_err(|e| e.to_string())?;
+
+            if !vault_core::verify_master_password(&master_password, &stored_hash) {
+                println!("Incorrect master password.");
+                return Ok(());
+            }
+
+            let salt = vault_core::load_salt("vault.salt");
+            let key = vault_core::derive_key(&master_password, &salt);
+            let vault = vault_core::load_vault(&key, "vault.caraxes");
+
+            if vault.entries.is_empty() {
+                println!("No entries yet.");
+            } else {
+                for entry in &vault.entries {
+                    println!("{}", entry);
+                }
+            }
+        }
+
         Commands::Get { site } => {
             let stored_hash = std::fs::read_to_string("vault.hash")
                 .map_err(|_| "No vault found. Run 'caraxes init' first.".to_string())?;
@@ -119,6 +146,34 @@ fn main() -> Result<(), String> {
 
             match vault.entries.iter().find(|e| e.site == site) {
                 Some(entry) => println!("{}", entry),
+                None => println!("No entry found for site: {}", site),
+            }
+        }
+
+        Commands::Update { site } => {
+            let stored_hash = std::fs::read_to_string("vault.hash")
+                .map_err(|_| "No vault found. Run 'caraxes init' first.".to_string())?;
+
+            let master_password = rpassword::prompt_password("Master password: ")
+                .map_err(|e| e.to_string())?;
+
+            if !vault_core::verify_master_password(&master_password, &stored_hash) {
+                println!("Incorrect master password.");
+                return Ok(());
+            }
+
+            let salt = vault_core::load_salt("vault.salt");
+            let key = vault_core::derive_key(&master_password, &salt);
+            let mut vault = vault_core::load_vault(&key, "vault.caraxes");
+
+            match vault.entries.iter_mut().find(|e| e.site == site) {
+                Some(entry) => {
+                    let new_password = rpassword::prompt_password("New password: ")
+                        .map_err(|e| e.to_string())?;
+                    entry.password = new_password;
+                    vault_core::save_vault(&vault, &key, "vault.caraxes");
+                    println!("Password updated for {}.", site);
+                }
                 None => println!("No entry found for site: {}", site),
             }
         }
