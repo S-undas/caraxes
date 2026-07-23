@@ -1,13 +1,13 @@
+use aes_gcm::aead::rand_core::RngCore;
+use aes_gcm::aead::{Aead, OsRng as AesOsRng};
+use aes_gcm::{Aes256Gcm, Key, KeyInit, Nonce};
+use argon2::password_hash::SaltString;
+use argon2::{Argon2, PasswordHasher};
+use argon2::{PasswordHash, PasswordVerifier};
+use rand_core::OsRng;
+use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::fs;
-use argon2::{Argon2, PasswordHasher};
-use argon2::password_hash::SaltString;
-use argon2::{PasswordVerifier, PasswordHash};
-use rand_core::OsRng;
-use aes_gcm::{Aes256Gcm, Key, KeyInit, Nonce};
-use aes_gcm::aead::{Aead, OsRng as AesOsRng};
-use aes_gcm::aead::rand_core::RngCore;
-use serde::{Serialize, Deserialize};
 
 #[derive(Serialize, Deserialize)]
 pub struct PasswordEntry {
@@ -95,7 +95,9 @@ pub struct Vault {
 
 impl Vault {
     pub fn new() -> Vault {
-        Vault { entries: Vec::new() }
+        Vault {
+            entries: Vec::new(),
+        }
     }
 }
 
@@ -133,4 +135,66 @@ pub fn load_salt(path: &str) -> [u8; 16] {
     let mut salt = [0u8; 16];
     salt.copy_from_slice(&bytes);
     salt
+}
+
+pub fn generate_password(
+    length: usize,
+    use_uppercase: bool,
+    use_lowercase: bool,
+    use_numbers: bool,
+    use_symbols: bool,
+) -> String {
+    let mut charset = String::new();
+    if use_uppercase {
+        charset.push_str("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+    }
+    if use_lowercase {
+        charset.push_str("abcdefghijklmnopqrstuvwxyz");
+    }
+    if use_numbers {
+        charset.push_str("0123456789");
+    }
+    if use_symbols {
+        charset.push_str("!@#$%^&*()-_=+[]{}");
+    }
+
+    if charset.is_empty() {
+        return String::new();
+    }
+
+    let chars: Vec<char> = charset.chars().collect();
+    let mut rng = rand::thread_rng();
+
+    (0..length)
+        .map(|_| {
+            let idx = rand::Rng::gen_range(&mut rng, 0..chars.len());
+            chars[idx]
+        })
+        .collect()
+}
+
+pub fn password_strength(password: &str) -> &'static str {
+    let length = password.len();
+    let has_upper = password.chars().any(|c| c.is_uppercase());
+    let has_lower = password.chars().any(|c| c.is_lowercase());
+    let has_number = password.chars().any(|c| c.is_numeric());
+    let has_symbol = password.chars().any(|c| !c.is_alphanumeric());
+
+    let variety_count = [has_upper, has_lower, has_number, has_symbol]
+        .iter()
+        .filter(|&&b| b)
+        .count();
+
+    if length >= 16 && variety_count >= 3 
+    {
+        "Strong"
+    } 
+    else if length >= 10 && variety_count >= 2 
+    {
+        "Medium"
+    } 
+    else 
+    {
+        "Weak"
+    }
 }
