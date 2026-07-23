@@ -3,10 +3,70 @@ fn greet(name: &str) -> String {
     format!("Hello, {}! You've been greeted from Rust!", name)
 }
 
+#[tauri::command]
+fn init_vault(password: String) -> Result<(), String> {
+    let mut dir = dirs::home_dir().ok_or("could not find home directory")?;
+    dir.push(".caraxes");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+
+    let salt = vault_core::generate_salt();
+    let mut salt_path = dir.clone();
+    salt_path.push("vault.salt");
+    vault_core::save_salt(&salt, salt_path.to_str().unwrap());
+
+    let hash = vault_core::hash_master_password(&password);
+    let mut hash_path = dir.clone();
+    hash_path.push("vault.hash");
+    std::fs::write(&hash_path, hash).map_err(|e| e.to_string())?;
+
+    let key = vault_core::derive_key(&password, &salt);
+    let vault = vault_core::Vault::new();
+    let mut vault_path = dir.clone();
+    vault_path.push("vault.caraxes");
+    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+
+    Ok(())
+}
+
+#[tauri::command]
+fn vault_exists() -> bool {
+    let mut path = dirs::home_dir().expect("could not find home directory");
+    path.push(".caraxes");
+    path.push("vault.hash");
+    path.exists()
+}
+
+#[tauri::command]
+fn unlock_vault(password: String) -> Result<Vec<vault_core::PasswordEntry>, String> {
+    let mut dir = dirs::home_dir().ok_or("could not find home directory")?;
+    dir.push(".caraxes");
+
+    let mut hash_path = dir.clone();
+    hash_path.push("vault.hash");
+    let stored_hash = std::fs::read_to_string(&hash_path)
+        .map_err(|_| "No vault found.".to_string())?;
+
+    if !vault_core::verify_master_password(&password, &stored_hash) {
+        return Err("Incorrect master password.".to_string());
+    }
+
+    let mut salt_path = dir.clone();
+    salt_path.push("vault.salt");
+    let salt = vault_core::load_salt(salt_path.to_str().unwrap());
+
+    let key = vault_core::derive_key(&password, &salt);
+
+    let mut vault_path = dir.clone();
+    vault_path.push("vault.caraxes");
+    let vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+
+    Ok(vault.entries)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![greet])
+        .invoke_handler(tauri::generate_handler![greet, vault_exists, unlock_vault, init_vault])
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
