@@ -8,20 +8,35 @@ use rand_core::OsRng;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::fs;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Serialize, Deserialize)]
 pub struct PasswordEntry {
     pub site: String,
     pub username: String,
     pub password: String,
+    #[serde(default)]
+    pub is_favorite: bool,
+    #[serde(default)]
+    pub is_deleted: bool,
+    #[serde(default)]
+    pub created_at: u64,
 }
 
 impl PasswordEntry {
     pub fn new(site: String, username: String, password: String) -> PasswordEntry {
+        let created_at = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+
         PasswordEntry {
             site,
             username,
             password,
+            is_favorite: false,
+            is_deleted: false,
+            created_at,
         }
     }
 }
@@ -185,16 +200,90 @@ pub fn password_strength(password: &str) -> &'static str {
         .filter(|&&b| b)
         .count();
 
-    if length >= 16 && variety_count >= 3 
-    {
+    if length >= 16 && variety_count >= 3 {
         "Strong"
-    } 
-    else if length >= 10 && variety_count >= 2 
-    {
+    } else if length >= 10 && variety_count >= 2 {
         "Medium"
-    } 
-    else 
-    {
+    } else {
         "Weak"
+    }
+}
+
+pub fn toggle_favorite(vault: &mut Vault, site: &str) -> bool {
+    if let Some(entry) = vault.entries.iter_mut().find(|e| e.site == site) {
+        entry.is_favorite = !entry.is_favorite;
+        true
+    } else {
+        false
+    }
+}
+
+pub fn soft_delete_entry(vault: &mut Vault, site: &str) -> bool {
+    if let Some(entry) = vault.entries.iter_mut().find(|e| e.site == site) {
+        entry.is_deleted = true;
+        true
+    } else {
+        false
+    }
+}
+
+pub fn restore_entry(vault: &mut Vault, site: &str) -> bool {
+    if let Some(entry) = vault.entries.iter_mut().find(|e| e.site == site) {
+        entry.is_deleted = false;
+        true
+    } else {
+        false
+    }
+}
+
+pub fn permanently_delete_entry(vault: &mut Vault, site: &str) -> bool {
+    let original_len = vault.entries.len();
+    vault.entries.retain(|e| e.site != site);
+    vault.entries.len() != original_len
+}
+
+pub struct VaultStats {
+    pub total: usize,
+    pub weak: usize,
+    pub duplicates: usize,
+    pub recently_added: usize,
+}
+
+pub fn compute_stats(vault: &Vault) -> VaultStats {
+    let active: Vec<&PasswordEntry> = vault.entries.iter().filter(|e| !e.is_deleted).collect();
+
+    let total = active.len();
+
+    let weak = active
+        .iter()
+        .filter(|e| password_strength(&e.password) == "Weak")
+        .count();
+
+    let mut seen_passwords: Vec<&str> = Vec::new();
+    let mut duplicate_count = 0;
+    for entry in &active {
+        if seen_passwords.contains(&entry.password.as_str()) {
+            duplicate_count += 1;
+        } else {
+            seen_passwords.push(&entry.password);
+        }
+    }
+
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let seven_days_secs = 7 * 24 * 60 * 60;
+
+    let recently_added = active
+        .iter()
+        .filter(|e| e.created_at > 0 && now.saturating_sub(e.created_at) <= seven_days_secs)
+        .count();
+
+    VaultStats {
+        total,
+        weak,
+        duplicates: duplicate_count,
+        recently_added,
     }
 }
