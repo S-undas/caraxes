@@ -1,6 +1,6 @@
 /* ==== THEME VARIABLES ==== */
 :root {
-  --bg-primary: #08090B;
+  --bg-primary: #08090b;
   --bg-secondary: #121417;
   --bg-card: #131315;
   --border: rgba(255, 255, 255, 0.08);
@@ -9,13 +9,13 @@
   --accent-hover: #9e1500;
   --accent-dark: #5f1319;
 
-  --success: #4CAF50;
-  --warning: #FFB300;
-  --error: #F44336;
+  --success: #4caf50;
+  --warning: #ffb300;
+  --error: #f44336;
 
-  --text-primary: #FFFFFF;
-  --text-secondary: #B0B3B8;
-  --text-muted: #7A7D85;
+  --text-primary: #ffffff;
+  --text-secondary: #b0b3b8;
+  --text-muted: #7a7d85;
 }
 
 /* ==== RESET + BASE ==== */
@@ -26,12 +26,20 @@
 }
 
 body {
-  background-color: #08090B;
+  background-color: #08090b;
   background-image:
-    radial-gradient(circle at 15% 20%, rgba(198, 40, 40, 0.10) 0%, transparent 35%),
-    radial-gradient(circle at 85% 80%, rgba(123, 18, 18, 0.10) 0%, transparent 35%);
+    radial-gradient(
+      circle at 15% 20%,
+      rgba(198, 40, 40, 0.1) 0%,
+      transparent 35%
+    ),
+    radial-gradient(
+      circle at 85% 80%,
+      rgba(123, 18, 18, 0.1) 0%,
+      transparent 35%
+    );
   color: var(--text-primary);
-  font-family: 'Inter', 'Segoe UI', sans-serif;
+  font-family: "Inter", "Segoe UI", sans-serif;
   font-size: 14px;
   min-height: 100vh;
 }
@@ -130,7 +138,7 @@ select {
   border-radius: 8px;
 }
 
-/* generic list reset — used by old inline list markup, mostly superseded by .card-grid now */
+/* generic list reset */
 ul {
   list-style: none;
   margin-top: 16px;
@@ -181,10 +189,10 @@ li {
 }
 
 .auth-title {
-  font-family: 'Georgia', serif;
+  font-family: "Georgia", serif;
   font-size: 26px;
   letter-spacing: 4px;
-  color: #D4AF7A;
+  color: #d4af7a;
   margin-bottom: 4px;
 }
 
@@ -222,7 +230,9 @@ li {
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* Create Vault: password checklist */
@@ -246,7 +256,7 @@ li {
   color: var(--success);
 }
 
-/* ==== APP SHELL (MainAppPage.jsx) ==== */
+/* ==== APP SHELL ==== */
 .app-shell {
   display: flex;
 }
@@ -254,12 +264,13 @@ li {
 .main-content {
   flex: 1;
   padding: 32px;
+  background-color: #0d0e10;
 }
 
-/* ==== SIDEBAR (Sidebar.jsx) ==== */
+/* ==== SIDEBAR ==== */
 .sidebar {
-  width: 220px;
-  background-color: var(--bg-secondary);
+  width: 260px;
+  background-color: #050506;
   border-right: 1px solid var(--border);
   padding: 24px 16px;
   display: flex;
@@ -270,20 +281,14 @@ li {
 
 .sidebar-logo {
   text-align: center;
-  margin-bottom: 32px;
+  margin-bottom: 12px;
 }
 
-.sidebar-logo h2 {
-  color: var(--accent);
-  font-size: 20px;
-  letter-spacing: 2px;
-  margin-bottom: 4px;
-}
-
-.sidebar-logo p {
-  font-size: 11px;
-  letter-spacing: 1px;
-  color: var(--text-muted);
+.sidebar-logo-img {
+  width: 200px;
+  height: auto;
+  margin: 0 auto -4px;
+  display: block;
 }
 
 .sidebar-nav {
@@ -299,6 +304,9 @@ li {
   color: var(--text-secondary);
   cursor: pointer;
   font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .sidebar-item:hover {
@@ -307,7 +315,7 @@ li {
 }
 
 .sidebar-item.active {
-  background-color: var(--accent-dark);
+  background: linear-gradient(to right, var(--accent-dark), transparent);
   color: var(--text-primary);
   font-weight: 500;
 }
@@ -323,9 +331,12 @@ li {
   padding: 0 12px;
 }
 
-.storage-indicator p {
+.storage-label {
+  display: flex;
+  justify-content: space-between;
   font-size: 11px;
   letter-spacing: 1px;
+  color: var(--text-muted);
   margin-bottom: 6px;
 }
 
@@ -342,7 +353,7 @@ li {
   background-color: var(--accent);
 }
 
-/* ==== TOP BAR (TopBar.jsx) ==== */
+/* ==== TOP BAR ==== */
 .top-bar {
   display: flex;
   justify-content: space-between;
@@ -362,7 +373,7 @@ li {
   margin-bottom: 0;
 }
 
-/* ==== STAT CARDS (StatCards.jsx) ==== */
+/* ==== STAT CARDS ==== */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -397,7 +408,7 @@ li {
   color: var(--success);
 }
 
-/* ==== FILTER TABS (VaultView.jsx: All / Favorites) ==== */
+/* ==== FILTER TABS (All / Favorites) ==== */
 .filter-tabs {
   display: flex;
   gap: 8px;
@@ -493,7 +504,7 @@ li {
   color: var(--warning);
 }
 
-/* empty state message — used by Vault, Favorites, Trash, Settings sub-tabs */
+/* empty state message: used by Vault, Favorites, Trash, Settings sub-tabs */
 .empty-state {
   text-align: center;
   color: var(--text-muted);
@@ -501,7 +512,7 @@ li {
   font-size: 14px;
 }
 
-/* ==== TRASH VIEW (TrashView.jsx) ==== */
+/* ==== TRASH VIEW ==== */
 .trash-list {
   display: flex;
   flex-direction: column;
@@ -524,7 +535,7 @@ li {
   gap: 8px;
 }
 
-/* ==== MODALS: Add Password, Edit Password, Confirm (shared overlay/box) ==== */
+/* ==== MODALS: Add Password, Edit Password, etc ==== */
 .modal-overlay {
   position: fixed;
   top: 0;
