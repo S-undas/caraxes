@@ -1,89 +1,217 @@
-import { useState, useEffect } from 'react'
-import { invoke } from '@tauri-apps/api/core'
-import './App.css'
+import { useState, useEffect } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import CreateVaultPage from "./pages/CreateVaultPage";
+import UnlockPage from "./pages/UnlockPage";
+import MainAppPage from "./pages/MainAppPage";
+import AuthCard from './components/AuthCard'
+import VaultCreatedPage from "./pages/VaultCreatedPage";
+import "./App.css";
 
 function App() {
-  const [vaultExists, setVaultExists] = useState(null)
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [entries, setEntries] = useState(null)
+  const [vaultExists, setVaultExists] = useState(null);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [entries, setEntries] = useState(null);
+  const [stats, setStats] = useState(null);
+  const [newSite, setNewSite] = useState("");
+  const [newUsername, setNewUsername] = useState("");
+  const [newEntryPassword, setNewEntryPassword] = useState("");
+  const [search, setSearch] = useState("");
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [editingSite, setEditingSite] = useState(null);
+  const [activeView, setActiveView] = useState("vault");
+  const [confirmingDelete, setConfirmingDelete] = useState(null);
+  const [confirmingPermanentDelete, setConfirmingPermanentDelete] = useState(null);
+  const [justLocked, setJustLocked] = useState(false);
+  const [vaultJustCreated, setVaultJustCreated] = useState(false)
 
   useEffect(() => {
-    invoke('vault_exists').then(setVaultExists)
-  }, [])
+    const checkVault = invoke("vault_exists");
+    const minDelay = new Promise((resolve) => setTimeout(resolve, 3000));
+
+    Promise.all([checkVault, minDelay]).then(([result]) => {
+      setVaultExists(result);
+    });
+  }, []);
+
+  async function loadVaultData() {
+    const [entriesResult, statsResult] = await Promise.all([
+      invoke("unlock_vault", { password }),
+      invoke("get_stats", { password }),
+    ]);
+    setEntries(entriesResult);
+    setStats(statsResult);
+  }
 
   async function handleCreate() {
-    setError('')
+    setError("");
     try {
-      await invoke('init_vault', { password })
-      setVaultExists(true)
-      setPassword('')
+      await invoke("init_vault", { password });
+      setVaultExists(true);
+      setVaultJustCreated(true);
     } catch (err) {
-      setError(err)
+      setError(err);
     }
+  }
+
+  async function handleContinueAfterCreate() {
+    await loadVaultData();
+    setVaultJustCreated(false);
   }
 
   async function handleUnlock() {
-    setError('')
+    setError("");
     try {
-      const result = await invoke('unlock_vault', { password })
-      setEntries(result)
+      await loadVaultData();
+      setJustLocked(false);
     } catch (err) {
-      setError(err)
+      setError(err);
     }
   }
 
-  // State 1: still checking on startup
-  if (vaultExists === null) {
-    return <p>Checking for vault...</p>
+  async function handleAdd() {
+    setError("");
+    try {
+      await invoke("add_entry", {
+        password,
+        site: newSite,
+        username: newUsername,
+        entryPassword: newEntryPassword,
+      });
+      setNewSite("");
+      setNewUsername("");
+      setNewEntryPassword("");
+      setShowAddModal(false);
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
   }
 
-  // State 2: unlocked, show real data
+  function handleUpdate(site) {
+    setEditingSite(site);
+  }
+
+  function handleDelete(site) {
+    setConfirmingDelete(site);
+  }
+
+  async function confirmSoftDelete() {
+    setError("");
+    try {
+      await invoke("soft_delete_cmd", { password, site: confirmingDelete });
+      setConfirmingDelete(null);
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  async function handleRestore(site) {
+    setError("");
+    try {
+      await invoke("restore_cmd", { password, site });
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  function handlePermanentDelete(site) {
+    setConfirmingPermanentDelete(site);
+  }
+
+  async function confirmPermanentDelete() {
+    setError("");
+    try {
+      await invoke("permanently_delete_cmd", { password, site: confirmingPermanentDelete });
+      setConfirmingPermanentDelete(null);
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  async function handleToggleFavorite(site) {
+    setError("");
+    try {
+      await invoke("toggle_favorite_cmd", { password, site });
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  function handleLock() {
+    setEntries(null);
+    setStats(null);
+    setPassword("");
+    setActiveView("vault");
+    setJustLocked(true);
+  }
+
+  if (vaultExists === null) {
+    return (
+      <AuthCard title="Checking for existing vault..." subtitle="SECURE VAULT">
+        <div className="spinner"></div>
+      </AuthCard>
+    );
+  }
+
+  if (vaultJustCreated) {
+    return <VaultCreatedPage onContinue={handleContinueAfterCreate} />;
+  }
+
   if (entries) {
     return (
-      <div>
-        <h1>Vault Unlocked</h1>
-        <ul>
-          {entries.map((entry, i) => (
-            <li key={i}>{entry.site} — {entry.username}</li>
-          ))}
-        </ul>
-      </div>
-    )
+      <MainAppPage
+        entries={entries}
+        stats={stats}
+        search={search} setSearch={setSearch}
+        newSite={newSite} setNewSite={setNewSite}
+        newUsername={newUsername} setNewUsername={setNewUsername}
+        newEntryPassword={newEntryPassword} setNewEntryPassword={setNewEntryPassword}
+        showAddModal={showAddModal} setShowAddModal={setShowAddModal}
+        editingSite={editingSite} setEditingSite={setEditingSite}
+        password={password}
+        activeView={activeView} setActiveView={setActiveView}
+        confirmingDelete={confirmingDelete} setConfirmingDelete={setConfirmingDelete}
+        confirmingPermanentDelete={confirmingPermanentDelete} setConfirmingPermanentDelete={setConfirmingPermanentDelete}
+        onAdd={handleAdd}
+        onUpdate={handleUpdate}
+        onDelete={handleDelete}
+        onConfirmSoftDelete={confirmSoftDelete}
+        onToggleFavorite={handleToggleFavorite}
+        onRestore={handleRestore}
+        onPermanentDelete={handlePermanentDelete}
+        onConfirmPermanentDelete={confirmPermanentDelete}
+        onRefresh={loadVaultData}
+        onLock={handleLock}
+        error={error}
+      />
+    );
   }
 
-  // State 3: no vault yet, show create screen
   if (!vaultExists) {
     return (
-      <div>
-        <h1>Welcome to Caraxes</h1>
-        <p>Set a master password to create your vault.</p>
-        <input
-          type="password"
-          placeholder="Set master password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <button onClick={handleCreate}>Create Vault</button>
-        {error && <p style={{ color: 'red' }}>{error}</p>}
-      </div>
-    )
+      <CreateVaultPage
+        password={password}
+        setPassword={setPassword}
+        onCreate={handleCreate}
+        error={error}
+      />
+    );
   }
 
-  // State 4: vault exists, locked, show unlock screen
   return (
-    <div>
-      <h1>Caraxes</h1>
-      <input
-        type="password"
-        placeholder="Master password"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-      />
-      <button onClick={handleUnlock}>Unlock</button>
-      {error && <p style={{ color: 'red' }}>{error}</p>}
-    </div>
-  )
+    <UnlockPage
+      password={password}
+      setPassword={setPassword}
+      onUnlock={handleUnlock}
+      error={error}
+      hideForgotPassword={justLocked}
+    />
+  );
 }
 
-export default App
+export default App;
