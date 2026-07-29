@@ -2,6 +2,7 @@ import { useState } from "react";
 import TopBar from "./TopBar";
 import AddPasswordModal from "./AddPasswordModal";
 import StatCards from "./StatCards";
+import EntryCard from "./EntryCard";
 
 function VaultView({
   entries,
@@ -18,7 +19,6 @@ function VaultView({
   setShowAddModal,
   onAdd,
   onUpdate,
-  onDelete,
   onToggleFavorite,
   simplified,
   error,
@@ -69,26 +69,12 @@ function VaultView({
 
       <div className="card-grid">
         {filteredEntries.map((entry) => (
-          <div key={entry.site} className="entry-card">
-            <div className="entry-card-header">
-              <span className="entry-icon">
-                {entry.site.charAt(0).toUpperCase()}
-              </span>
-              <span className="entry-site">{entry.site}</span>
-              <span
-                className={`favorite-star ${entry.is_favorite ? "active" : ""}`}
-                onClick={() => onToggleFavorite(entry.site)}
-              >
-                ★
-              </span>
-            </div>
-            <p className="entry-username">{entry.username}</p>
-            <p className="entry-password">••••••••••••</p>
-            <div className="entry-actions">
-              <button onClick={() => onUpdate(entry.site)}>View / Edit</button>
-              <button onClick={() => onDelete(entry.site)}>Delete</button>
-            </div>
-          </div>
+          <EntryCard
+            key={entry.site}
+            entry={entry}
+            onToggleFavorite={onToggleFavorite}
+            onEdit={onUpdate}
+          />
         ))}
       </div>
 

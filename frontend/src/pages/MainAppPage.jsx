@@ -64,7 +64,6 @@ function MainAppPage({
             setShowAddModal={setShowAddModal}
             onAdd={onAdd}
             onUpdate={onUpdate}
-            onDelete={onDelete}
             onToggleFavorite={onToggleFavorite}
             simplified={activeView === "passwords"}
             error={error}
@@ -75,7 +74,6 @@ function MainAppPage({
           <FavoritesView
             entries={entries}
             onUpdate={onUpdate}
-            onDelete={onDelete}
             onToggleFavorite={onToggleFavorite}
           />
         )}
@@ -97,6 +95,7 @@ function MainAppPage({
         site={editingSite}
         masterPassword={password}
         onSaved={onRefresh}
+        onDeleteRequest={onDelete}
       />
 
       <ConfirmModal

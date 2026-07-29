@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import CreateVaultPage from "./pages/CreateVaultPage";
 import UnlockPage from "./pages/UnlockPage";
 import MainAppPage from "./pages/MainAppPage";
-import AuthCard from './components/AuthCard'
+import AuthCard from "./components/AuthCard";
 import VaultCreatedPage from "./pages/VaultCreatedPage";
 import "./App.css";
 
@@ -21,9 +21,10 @@ function App() {
   const [editingSite, setEditingSite] = useState(null);
   const [activeView, setActiveView] = useState("vault");
   const [confirmingDelete, setConfirmingDelete] = useState(null);
-  const [confirmingPermanentDelete, setConfirmingPermanentDelete] = useState(null);
+  const [confirmingPermanentDelete, setConfirmingPermanentDelete] =
+    useState(null);
   const [justLocked, setJustLocked] = useState(false);
-  const [vaultJustCreated, setVaultJustCreated] = useState(false)
+  const [vaultJustCreated, setVaultJustCreated] = useState(false);
 
   useEffect(() => {
     const checkVault = invoke("vault_exists");
@@ -124,7 +125,10 @@ function App() {
   async function confirmPermanentDelete() {
     setError("");
     try {
-      await invoke("permanently_delete_cmd", { password, site: confirmingPermanentDelete });
+      await invoke("permanently_delete_cmd", {
+        password,
+        site: confirmingPermanentDelete,
+      });
       setConfirmingPermanentDelete(null);
       await loadVaultData();
     } catch (err) {
@@ -133,11 +137,19 @@ function App() {
   }
 
   async function handleToggleFavorite(site) {
-    setError("");
+    setEntries((prev) =>
+      prev.map((e) =>
+        e.site === site ? { ...e, is_favorite: !e.is_favorite } : e,
+      ),
+    );
     try {
       await invoke("toggle_favorite_cmd", { password, site });
-      await loadVaultData();
     } catch (err) {
+      setEntries((prev) =>
+        prev.map((e) =>
+          e.site === site ? { ...e, is_favorite: !e.is_favorite } : e,
+        ),
+      );
       setError(err);
     }
   }
@@ -167,16 +179,25 @@ function App() {
       <MainAppPage
         entries={entries}
         stats={stats}
-        search={search} setSearch={setSearch}
-        newSite={newSite} setNewSite={setNewSite}
-        newUsername={newUsername} setNewUsername={setNewUsername}
-        newEntryPassword={newEntryPassword} setNewEntryPassword={setNewEntryPassword}
-        showAddModal={showAddModal} setShowAddModal={setShowAddModal}
-        editingSite={editingSite} setEditingSite={setEditingSite}
+        search={search}
+        setSearch={setSearch}
+        newSite={newSite}
+        setNewSite={setNewSite}
+        newUsername={newUsername}
+        setNewUsername={setNewUsername}
+        newEntryPassword={newEntryPassword}
+        setNewEntryPassword={setNewEntryPassword}
+        showAddModal={showAddModal}
+        setShowAddModal={setShowAddModal}
+        editingSite={editingSite}
+        setEditingSite={setEditingSite}
         password={password}
-        activeView={activeView} setActiveView={setActiveView}
-        confirmingDelete={confirmingDelete} setConfirmingDelete={setConfirmingDelete}
-        confirmingPermanentDelete={confirmingPermanentDelete} setConfirmingPermanentDelete={setConfirmingPermanentDelete}
+        activeView={activeView}
+        setActiveView={setActiveView}
+        confirmingDelete={confirmingDelete}
+        setConfirmingDelete={setConfirmingDelete}
+        confirmingPermanentDelete={confirmingPermanentDelete}
+        setConfirmingPermanentDelete={setConfirmingPermanentDelete}
         onAdd={handleAdd}
         onUpdate={handleUpdate}
         onDelete={handleDelete}
