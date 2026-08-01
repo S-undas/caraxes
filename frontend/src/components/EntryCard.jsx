@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Copy, Eye, EyeOff, Pencil, Check } from "lucide-react";
+import { Copy, Eye, EyeOff, Pencil, Check, Star } from "lucide-react";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { getSiteIcon } from "../utils/siteIcons";
 
 function EntryCard({ entry, onToggleFavorite, onEdit }) {
@@ -8,7 +9,7 @@ function EntryCard({ entry, onToggleFavorite, onEdit }) {
   const iconSrc = getSiteIcon(entry.site);
 
   async function handleCopy() {
-    await navigator.clipboard.writeText(entry.password);
+    await writeText(entry.password);
     setCopied(true);
     setTimeout(() => setCopied(false), 1200);
   }
@@ -30,7 +31,7 @@ function EntryCard({ entry, onToggleFavorite, onEdit }) {
           className={`favorite-star ${entry.is_favorite ? "active" : ""}`}
           onClick={() => onToggleFavorite(entry.site)}
         >
-          {entry.is_favorite ? "★" : "☆"}
+          <Star size={20} fill={entry.is_favorite ? "currentColor" : "none"} />
         </span>
       </div>
 

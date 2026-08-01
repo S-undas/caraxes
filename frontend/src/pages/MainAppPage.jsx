@@ -100,7 +100,8 @@ function MainAppPage({
 
       <ConfirmModal
         isOpen={!!confirmingDelete}
-        title="Move to Trash?"
+        title="Delete Confirmation"
+        question="Move to Trash?"
         message="This item will be moved to Trash. You can restore it later."
         confirmLabel="Move to Trash"
         onConfirm={onConfirmSoftDelete}
@@ -109,7 +110,8 @@ function MainAppPage({
 
       <ConfirmModal
         isOpen={!!confirmingPermanentDelete}
-        title="Delete Permanently?"
+        title="Delete Confirmation"
+        question="Delete Permanently?"
         message="This action cannot be undone."
         confirmLabel="Delete Forever"
         onConfirm={onConfirmPermanentDelete}
