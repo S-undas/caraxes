@@ -23,3 +23,4 @@ tauri = { version = "2.11.3", features = [] }
 tauri-plugin-log = "2"
 vault-core = { path = "../vault-core" }
 dirs = "5"
+tauri-plugin-clipboard-manager = "2.3.2"

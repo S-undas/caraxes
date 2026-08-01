@@ -361,6 +361,43 @@ fn get_stats(password: String) -> Result<(usize, usize, usize, usize), String> {
     ))
 }
 
+#[tauri::command]
+fn update_entry_full(
+    password: String,
+    site: String,
+    new_username: String,
+    new_password: String,
+) -> Result<(), String> {
+    let mut dir = dirs::home_dir().ok_or("could not find home directory")?;
+    dir.push(".caraxes");
+
+    let mut hash_path = dir.clone();
+    hash_path.push("vault.hash");
+    let stored_hash = std::fs::read_to_string(&hash_path).map_err(|_| "No vault found.".to_string())?;
+    if !vault_core::verify_master_password(&password, &stored_hash) {
+        return Err("Incorrect master password.".to_string());
+    }
+
+    let mut salt_path = dir.clone();
+    salt_path.push("vault.salt");
+    let salt = vault_core::load_salt(salt_path.to_str().unwrap());
+    let key = vault_core::derive_key(&password, &salt);
+
+    let mut vault_path = dir.clone();
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+
+    match vault.entries.iter_mut().find(|e| e.site == site) {
+        Some(entry) => {
+            entry.username = new_username;
+            entry.password = new_password;
+            vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+            Ok(())
+        }
+        None => Err(format!("No entry found for site: {}", site)),
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -379,8 +416,9 @@ pub fn run() {
             soft_delete_cmd,
             restore_cmd,
             permanently_delete_cmd,
-            get_stats
+            get_stats, update_entry_full
         ])
+        .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
