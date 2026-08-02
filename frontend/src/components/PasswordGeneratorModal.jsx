@@ -70,19 +70,33 @@ function PasswordGeneratorModal({ isOpen, onClose, onUsePassword }) {
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div
-        className="modal generator-modal"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div
+      className="modal-overlay"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget)
+          e.currentTarget.dataset.downOnOverlay = "true";
+      }}
+      onClick={(e) => {
+        if (
+          e.target === e.currentTarget &&
+          e.currentTarget.dataset.downOnOverlay === "true"
+        ) {
+          onClose();
+        }
+        e.currentTarget.dataset.downOnOverlay = "false";
+      }}
+    >
+      <div className="modal generator-modal">
         <button className="modal-close generator-modal-close" onClick={onClose}>
           ×
         </button>
 
         <div className="generator-header">
-          <Key size={32} color="var(--accent)" />
-          <h2 className="generator-heading">Password Generator</h2>
-          <p className="modal-subtext">Generate strong, unique passwords.</p>
+          <Key size={22} color="var(--accent)" />
+          <div>
+            <h2 className="generator-heading">Password Generator</h2>
+            <p className="modal-subtext">Generate strong, unique passwords.</p>
+          </div>
         </div>
 
         <div className="generator-box">

@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Key } from "lucide-react";
 import vaultIcon from "../assets/vault-icon.png";
 import PasswordGeneratorModal from "./PasswordGeneratorModal";
+import PasswordInput from "./PasswordInput";
 
 function AddPasswordModal({
   isOpen,
@@ -39,8 +40,23 @@ function AddPasswordModal({
     strength === "Strong" ? 100 : strength === "Medium" ? 60 : 25;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="modal-overlay"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget)
+          e.currentTarget.dataset.downOnOverlay = "true";
+      }}
+      onClick={(e) => {
+        if (
+          e.target === e.currentTarget &&
+          e.currentTarget.dataset.downOnOverlay === "true"
+        ) {
+          onClose();
+        }
+        e.currentTarget.dataset.downOnOverlay = "false";
+      }}
+    >
+      <div className="modal">
         <div className="modal-header">
           <div className="modal-title-group">
             <img src={vaultIcon} alt="" className="modal-title-icon" />
@@ -66,9 +82,7 @@ function AddPasswordModal({
         />
 
         <label>Password</label>
-        <input
-          type="text"
-          placeholder="Enter or generate a password"
+        <PasswordInput
           value={newEntryPassword}
           onChange={(e) => setNewEntryPassword(e.target.value)}
         />

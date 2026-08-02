@@ -12,8 +12,23 @@ function ConfirmModal({
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay" onClick={onCancel}>
-      <div className="modal confirm-modal" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="modal-overlay"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget)
+          e.currentTarget.dataset.downOnOverlay = "true";
+      }}
+      onClick={(e) => {
+        if (
+          e.target === e.currentTarget &&
+          e.currentTarget.dataset.downOnOverlay === "true"
+        ) {
+          onCancel();
+        }
+        e.currentTarget.dataset.downOnOverlay = "false";
+      }}
+    >
+      <div className="modal confirm-modal">
         <h2 className="confirm-title">{title}</h2>
 
         <div className="confirm-box">

@@ -78,8 +78,23 @@ function EditPasswordModal({
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="modal-overlay"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget)
+          e.currentTarget.dataset.downOnOverlay = "true";
+      }}
+      onClick={(e) => {
+        if (
+          e.target === e.currentTarget &&
+          e.currentTarget.dataset.downOnOverlay === "true"
+        ) {
+          onClose();
+        }
+        e.currentTarget.dataset.downOnOverlay = "false";
+      }}
+    >
+      <div className="modal">
         <div className="modal-header">
           <div className="modal-title-group">
             <img src={vaultIcon} alt="" className="modal-title-icon" />
