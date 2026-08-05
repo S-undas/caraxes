@@ -25,6 +25,7 @@ function App() {
     useState(null);
   const [justLocked, setJustLocked] = useState(false);
   const [vaultJustCreated, setVaultJustCreated] = useState(false);
+  const [autoLockMinutes, setAutoLockMinutes] = useState(5);
 
   useEffect(() => {
     const checkVault = invoke("vault_exists");
@@ -35,11 +36,33 @@ function App() {
     });
   }, []);
 
+  useEffect(() => {
+    if (!entries || autoLockMinutes === 0) return;
+
+    let lastActivity = Date.now();
+    const resetActivity = () => {
+      lastActivity = Date.now();
+    };
+
+    window.addEventListener("mousemove", resetActivity);
+    window.addEventListener("keydown", resetActivity);
+
+    const interval = setInterval(() => {
+      const idleMinutes = (Date.now() - lastActivity) / 1000 / 60;
+      if (idleMinutes >= autoLockMinutes) {
+        handleLock();
+      }
+    }, 5000);
+
+    return () => {
+      window.removeEventListener("mousemove", resetActivity);
+      window.removeEventListener("keydown", resetActivity);
+      clearInterval(interval);
+    };
+  }, [entries, autoLockMinutes]);
+
   async function loadVaultData() {
-    const [entriesResult, statsResult] = await Promise.all([
-      invoke("unlock_vault", { password }),
-      invoke("get_stats", { password }),
-    ]);
+    const [entriesResult, statsResult] = await invoke("get_vault_data");
     setEntries(entriesResult);
     setStats(statsResult);
   }
@@ -63,6 +86,7 @@ function App() {
   async function handleUnlock() {
     setError("");
     try {
+      await invoke("unlock_vault", { password });
       await loadVaultData();
       setJustLocked(false);
     } catch (err) {
@@ -74,7 +98,6 @@ function App() {
     setError("");
     try {
       await invoke("add_entry", {
-        password,
         site: newSite,
         username: newUsername,
         entryPassword: newEntryPassword,
@@ -100,7 +123,7 @@ function App() {
   async function confirmSoftDelete() {
     setError("");
     try {
-      await invoke("soft_delete_cmd", { password, site: confirmingDelete });
+      await invoke("soft_delete_cmd", { site: confirmingDelete });
       setConfirmingDelete(null);
       await loadVaultData();
     } catch (err) {
@@ -111,7 +134,7 @@ function App() {
   async function handleRestore(site) {
     setError("");
     try {
-      await invoke("restore_cmd", { password, site });
+      await invoke("restore_cmd", { site });
       await loadVaultData();
     } catch (err) {
       setError(err);
@@ -126,7 +149,6 @@ function App() {
     setError("");
     try {
       await invoke("permanently_delete_cmd", {
-        password,
         site: confirmingPermanentDelete,
       });
       setConfirmingPermanentDelete(null);
@@ -143,7 +165,7 @@ function App() {
       ),
     );
     try {
-      await invoke("toggle_favorite_cmd", { password, site });
+      await invoke("toggle_favorite_cmd", { site });
     } catch (err) {
       setEntries((prev) =>
         prev.map((e) =>
@@ -155,6 +177,7 @@ function App() {
   }
 
   function handleLock() {
+    invoke("lock_vault").catch(() => {});
     setEntries(null);
     setStats(null);
     setPassword("");
@@ -198,6 +221,8 @@ function App() {
         setConfirmingDelete={setConfirmingDelete}
         confirmingPermanentDelete={confirmingPermanentDelete}
         setConfirmingPermanentDelete={setConfirmingPermanentDelete}
+        autoLockMinutes={autoLockMinutes}
+        setAutoLockMinutes={setAutoLockMinutes}
         onAdd={handleAdd}
         onUpdate={handleUpdate}
         onDelete={handleDelete}

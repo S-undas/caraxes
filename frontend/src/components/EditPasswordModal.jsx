@@ -7,12 +7,10 @@ import vaultIcon from "../assets/vault-icon.png";
 function EditPasswordModal({
   isOpen,
   onClose,
-  site,
-  masterPassword,
+  entry,
   onSaved,
   onDeleteRequest,
 }) {
-  const [entry, setEntry] = useState(null);
   const [showPassword, setShowPassword] = useState(false);
   const [editedPassword, setEditedPassword] = useState("");
   const [editedUsername, setEditedUsername] = useState("");
@@ -21,20 +19,12 @@ function EditPasswordModal({
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (isOpen && site) {
-      invoke("get_entry", { password: masterPassword, site })
-        .then((result) => {
-          setEntry(result);
-          setEditedPassword(result.password);
-          setEditedUsername(result.username);
-          setError("");
-        })
-        .catch((err) => {
-          setEntry(null);
-          setError(err);
-        });
+    if (isOpen && entry) {
+      setEditedUsername(entry.username);
+      setEditedPassword(entry.password);
+      setError("");
     }
-  }, [isOpen, site, masterPassword]);
+  }, [isOpen, entry]);
 
   useEffect(() => {
     if (editedPassword) {
@@ -44,7 +34,7 @@ function EditPasswordModal({
     }
   }, [editedPassword]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !entry) return null;
 
   const strengthColor =
     strength === "Strong"
@@ -56,7 +46,7 @@ function EditPasswordModal({
     strength === "Strong" ? 100 : strength === "Medium" ? 60 : 25;
 
   async function handleCopy() {
-    await writeText(entry.password);
+    await writeText(editedPassword);
     setCopied(true);
     setTimeout(() => setCopied(false), 1200);
   }
@@ -65,8 +55,7 @@ function EditPasswordModal({
     setError("");
     try {
       await invoke("update_entry_full", {
-        password: masterPassword,
-        site,
+        site: entry.site,
         newUsername: editedUsername,
         newPassword: editedPassword,
       });
@@ -105,77 +94,72 @@ function EditPasswordModal({
           </button>
         </div>
 
-        {!entry && !error && <p>Loading...</p>}
         {error && <p style={{ color: "var(--error)" }}>{error}</p>}
 
-        {entry && (
-          <>
-            <label>Website</label>
-            <input value={entry.site} readOnly />
+        <label>Website</label>
+        <input value={entry.site} readOnly />
 
-            <label>Username / Email</label>
-            <input
-              value={editedUsername}
-              onChange={(e) => setEditedUsername(e.target.value)}
-            />
+        <label>Username / Email</label>
+        <input
+          value={editedUsername}
+          onChange={(e) => setEditedUsername(e.target.value)}
+        />
 
-            <label>Password</label>
-            <div className="password-field">
-              <input
-                type={showPassword ? "text" : "password"}
-                value={editedPassword}
-                onChange={(e) => setEditedPassword(e.target.value)}
-              />
-              <button
-                className="icon-btn"
-                onClick={() => setShowPassword(!showPassword)}
-                title="Show password"
-              >
-                {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-              </button>
-              <button
-                className="icon-btn"
-                onClick={handleCopy}
-                title="Copy password"
-              >
-                {copied ? <Check size={15} /> : <Copy size={15} />}
-              </button>
-            </div>
+        <label>Password</label>
+        <div className="password-field">
+          <input
+            type={showPassword ? "text" : "password"}
+            value={editedPassword}
+            onChange={(e) => setEditedPassword(e.target.value)}
+          />
+          <button
+            className="icon-btn"
+            onClick={() => setShowPassword(!showPassword)}
+            title="Show password"
+          >
+            {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+          </button>
+          <button
+            className="icon-btn"
+            onClick={handleCopy}
+            title="Copy password"
+          >
+            {copied ? <Check size={15} /> : <Copy size={15} />}
+          </button>
+        </div>
 
-            {strength && (
-              <div className="strength-row">
-                <span>Strength:</span>
-                <div className="strength-bar">
-                  <div
-                    className="strength-fill"
-                    style={{
-                      width: `${strengthPercent}%`,
-                      backgroundColor: strengthColor,
-                    }}
-                  />
-                </div>
-                <span style={{ color: strengthColor }}>{strength}</span>
-              </div>
-            )}
-
-            <div className="modal-actions">
-              <button className="btn-secondary" onClick={onClose}>
-                Cancel
-              </button>
-              <button
-                className="btn-danger"
-                onClick={() => {
-                  onDeleteRequest(site);
-                  onClose();
+        {strength && (
+          <div className="strength-row">
+            <span>Strength:</span>
+            <div className="strength-bar">
+              <div
+                className="strength-fill"
+                style={{
+                  width: `${strengthPercent}%`,
+                  backgroundColor: strengthColor,
                 }}
-              >
-                <Trash2 size={14} />
-                Delete
-              </button>
-              <button onClick={handleSave}>Save Changes</button>
+              />
             </div>
-          </>
+            <span style={{ color: strengthColor }}>{strength}</span>
+          </div>
         )}
+
+        <div className="modal-actions">
+          <button className="btn-secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            className="btn-danger"
+            onClick={() => {
+              onDeleteRequest(entry.site);
+              onClose();
+            }}
+          >
+            <Trash2 size={14} />
+            Delete
+          </button>
+          <button onClick={handleSave}>Save Changes</button>
+        </div>
       </div>
     </div>
   );
