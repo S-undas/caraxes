@@ -19,6 +19,7 @@ function AddPasswordModal({
 }) {
   const [strength, setStrength] = useState("");
   const [showGenerator, setShowGenerator] = useState(false);
+  const [validationError, setValidationError] = useState("");
 
   useEffect(() => {
     if (newEntryPassword) {
@@ -38,6 +39,26 @@ function AddPasswordModal({
         : "var(--error)";
   const strengthPercent =
     strength === "Strong" ? 100 : strength === "Medium" ? 60 : 25;
+
+  function handleSaveClick() {
+    if (!newSite.trim()) {
+      setValidationError("Website is required.");
+      return;
+    }
+
+    if (!newUsername.trim()) {
+      setValidationError("Username / Email is required.");
+      return;
+    }
+
+    if (!newEntryPassword.trim()) {
+      setValidationError("Password is required.");
+      return;
+    }
+
+    setValidationError("");
+    onAdd();
+  }
 
   return (
     <div
@@ -111,15 +132,17 @@ function AddPasswordModal({
           Generate Password
         </button>
 
-        {error && (
-          <p style={{ color: "var(--error)", marginTop: "12px" }}>{error}</p>
+        {(validationError || error) && (
+          <p style={{ color: "var(--error)", marginTop: "12px" }}>
+            {validationError || error}
+          </p>
         )}
 
         <div className="modal-actions">
           <button className="btn-secondary" onClick={onClose}>
             Cancel
           </button>
-          <button onClick={onAdd}>Save Password</button>
+          <button onClick={handleSaveClick}>Save Password</button>
         </div>
 
         <PasswordGeneratorModal

@@ -16,6 +16,7 @@ function EditPasswordModal({
   const [editedUsername, setEditedUsername] = useState("");
   const [strength, setStrength] = useState("");
   const [error, setError] = useState("");
+  const [validationError, setValidationError] = useState("");
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -23,6 +24,7 @@ function EditPasswordModal({
       setEditedUsername(entry.username);
       setEditedPassword(entry.password);
       setError("");
+      setValidationError("");
     }
   }, [isOpen, entry]);
 
@@ -66,6 +68,21 @@ function EditPasswordModal({
     }
   }
 
+  function handleSaveClick() {
+    if (!editedUsername.trim()) {
+      setValidationError("Username / Email is required.");
+      return;
+    }
+
+    if (!editedPassword.trim()) {
+      setValidationError("Password is required.");
+      return;
+    }
+
+    setValidationError("");
+    handleSave();
+  }
+
   return (
     <div
       className="modal-overlay"
@@ -94,7 +111,9 @@ function EditPasswordModal({
           </button>
         </div>
 
-        {error && <p style={{ color: "var(--error)" }}>{error}</p>}
+        {(validationError || error) && (
+          <p style={{ color: "var(--error)" }}>{validationError || error}</p>
+        )}
 
         <label>Website</label>
         <input value={entry.site} readOnly />
@@ -158,7 +177,7 @@ function EditPasswordModal({
             <Trash2 size={14} />
             Delete
           </button>
-          <button onClick={handleSave}>Save Changes</button>
+          <button onClick={handleSaveClick}>Save Changes</button>
         </div>
       </div>
     </div>

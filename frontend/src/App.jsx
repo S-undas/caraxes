@@ -183,6 +183,7 @@ function App() {
     setPassword("");
     setActiveView("vault");
     setJustLocked(true);
+    setError("");
   }
 
   if (vaultExists === null) {
