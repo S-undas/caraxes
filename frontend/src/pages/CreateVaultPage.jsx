@@ -25,14 +25,19 @@ function CreateVaultPage({ password, setPassword, onCreate, error }) {
         ? "var(--warning)"
         : "var(--error)";
   const [validationMessage, setValidationMessage] = useState("");
+  const [pressed, setPressed] = useState(false);
 
   function handleCreateClick() {
+    setPressed(true);
+    setTimeout(() => setPressed(false), 150);
+
     if (!canCreate) {
       setValidationMessage(
         "Please meet all password requirements before continuing.",
       );
       return;
     }
+
     setValidationMessage("");
     onCreate();
   }
@@ -76,7 +81,11 @@ function CreateVaultPage({ password, setPassword, onCreate, error }) {
         </li>
       </ul>
 
-      <button onClick={handleCreateClick} style={{ width: "100%" }}>
+      <button
+        className={pressed ? "btn-pressed" : ""}
+        onClick={handleCreateClick}
+        style={{ width: "100%" }}
+      >
         Create Vault
       </button>
       {validationMessage && (

@@ -129,6 +129,16 @@ button:hover {
   background-color: var(--accent-hover);
 }
 
+button:active {
+  transform: scale(0.97);
+  background-color: var(--accent-hover);
+}
+
+.btn-pressed {
+  transform: scale(0.97);
+  background-color: var(--accent-hover);
+}
+
 button:disabled {
   background-color: var(--bg-secondary);
   color: var(--text-muted);
