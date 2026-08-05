@@ -21,13 +21,14 @@ function MainAppPage({
   setShowAddModal,
   editingSite,
   setEditingSite,
-  password,
   activeView,
   setActiveView,
   confirmingDelete,
   setConfirmingDelete,
   confirmingPermanentDelete,
   setConfirmingPermanentDelete,
+  autoLockMinutes,
+  setAutoLockMinutes,
   onAdd,
   onUpdate,
   onDelete,
@@ -40,6 +41,7 @@ function MainAppPage({
   onLock,
   error,
 }) {
+  const editingEntry = entries.find((e) => e.site === editingSite) || null;
   return (
     <div className="app-shell">
       <Sidebar
@@ -86,14 +88,19 @@ function MainAppPage({
           />
         )}
 
-        {activeView === "settings" && <SettingsView onLock={onLock} />}
+        {activeView === "settings" && (
+          <SettingsView
+            onLock={onLock}
+            autoLockMinutes={autoLockMinutes}
+            setAutoLockMinutes={setAutoLockMinutes}
+          />
+        )}
       </div>
 
       <EditPasswordModal
         isOpen={!!editingSite}
         onClose={() => setEditingSite(null)}
-        site={editingSite}
-        masterPassword={password}
+        entry={editingEntry}
         onSaved={onRefresh}
         onDeleteRequest={onDelete}
       />
