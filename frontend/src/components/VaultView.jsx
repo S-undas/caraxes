@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Lock } from "lucide-react";
 import TopBar from "./TopBar";
 import AddPasswordModal from "./AddPasswordModal";
 import StatCards from "./StatCards";
@@ -58,13 +59,23 @@ function VaultView({
       )}
 
       {filteredEntries.length === 0 && (
-        <p className="empty-state">
-          {search
-            ? `No results for "${search}"`
-            : !simplified && filterTab === "favorites"
-              ? "No favorites yet. Star an entry to see it here."
-              : 'No passwords yet. Click "+ Add New" to get started.'}
-        </p>
+        <div className="empty-state">
+          <Lock size={32} className="empty-state-icon" />
+          <p className="empty-state-title">
+            {search
+              ? `No results for "${search}"`
+              : filterTab === "favorites"
+                ? "No favorites yet"
+                : "No passwords yet"}
+          </p>
+          <p className="empty-state-desc">
+            {search
+              ? "Try a different search term."
+              : filterTab === "favorites"
+                ? "Star an entry to see it here."
+                : 'Click "+ Add New" to get started.'}
+          </p>
+        </div>
       )}
 
       <div className="card-grid">

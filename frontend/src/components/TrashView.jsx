@@ -6,8 +6,8 @@ function TrashView({ entries, onRestore, onPermanentDelete }) {
 
   return (
     <div>
-      <div className="trash-header">
-        <div className="trash-header-icon">
+      <div className="view-header">
+        <div className="view-header-icon view-header-icon-error">
           <Trash2 size={20} />
         </div>
         <div>
@@ -17,7 +17,11 @@ function TrashView({ entries, onRestore, onPermanentDelete }) {
       </div>
 
       {deletedEntries.length === 0 && (
-        <p className="empty-state">Trash is empty.</p>
+        <div className="empty-state">
+          <Trash2 size={32} className="empty-state-icon" />
+          <p className="empty-state-title">Trash is empty</p>
+          <p className="empty-state-desc">Deleted entries will appear here.</p>
+        </div>
       )}
 
       <div className="trash-list">

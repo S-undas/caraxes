@@ -765,30 +765,68 @@ select {
 
 .empty-state {
   text-align: center;
-  color: var(--text-muted);
   margin-top: 60px;
-  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
 }
 
-/* ==== TRASH VIEW ==== */
-.trash-header {
+.empty-state-icon {
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.empty-state-title {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.empty-state-desc {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* ==== SHARED VIEW HEADER (Favorites, Trash, Settings) ==== */
+.view-header {
   display: flex;
   align-items: center;
   gap: 14px;
   margin-bottom: 24px;
 }
 
-.trash-header-icon {
+.view-header-icon {
   width: 42px;
   height: 42px;
   border-radius: 10px;
-  background-color: rgba(244, 67, 54, 0.15);
-  color: var(--error);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
+
+.view-header-icon-neutral {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+.view-header-icon-error {
+  background-color: rgba(244, 67, 54, 0.15);
+  color: var(--error);
+}
+
+.view-header-icon-warning {
+  background-color: rgba(255, 179, 0, 0.15);
+  color: var(--warning);
+}
+
+.view-header-icon-favorite {
+  background-color: rgba(151, 35, 20, 0.15);
+  color: var(--accent);
+}
+
+/* ==== TRASH VIEW ==== */
 
 .trash-list {
   display: flex;
@@ -1166,24 +1204,6 @@ select {
 }
 
 /* ==== SETTINGS (SettingsView.jsx) ==== */
-.settings-header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 8px;
-}
-
-.settings-header-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
-  background-color: rgba(255, 255, 255, 0.08);
-  color: var(--text-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
 
 .settings-list {
   display: flex;

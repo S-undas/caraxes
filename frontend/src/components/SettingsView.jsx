@@ -3,8 +3,8 @@ import { Lock, Clock, Settings as SettingsIcon } from "lucide-react";
 function SettingsView({ onLock, autoLockMinutes, setAutoLockMinutes }) {
   return (
     <div>
-      <div className="settings-header">
-        <div className="settings-header-icon">
+      <div className="view-header">
+        <div className="view-header-icon view-header-icon-neutral">
           <SettingsIcon size={20} />
         </div>
         <div>
