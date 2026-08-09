@@ -5,6 +5,7 @@ import TrashView from "../components/TrashView";
 import SettingsView from "../components/SettingsView";
 import ConfirmModal from "../components/ConfirmModal";
 import EditPasswordModal from "../components/EditPasswordModal";
+import SecureNotesView from "../components/SecureNotesView";
 
 function MainAppPage({
   entries,
@@ -40,6 +41,16 @@ function MainAppPage({
   onRefresh,
   onLock,
   error,
+  notes,
+  onAddNote,
+  onUpdateNote,
+  onToggleNotePin,
+  onSoftDeleteNote,
+  onRestoreNote,
+  onPermanentDeleteNoteRequest,
+  confirmingNoteDelete,
+  setConfirmingNoteDelete,
+  onConfirmPermanentDeleteNote,
 }) {
   const editingEntry = entries.find((e) => e.site === editingSite) || null;
   return (
@@ -95,6 +106,18 @@ function MainAppPage({
             setAutoLockMinutes={setAutoLockMinutes}
           />
         )}
+
+        {activeView === "notes" && (
+          <SecureNotesView
+            notes={notes}
+            onAddNote={onAddNote}
+            onUpdateNote={onUpdateNote}
+            onTogglePin={onToggleNotePin}
+            onSoftDelete={onSoftDeleteNote}
+            onRestore={onRestoreNote}
+            onPermanentDeleteRequest={onPermanentDeleteNoteRequest}
+          />
+        )}
       </div>
 
       <EditPasswordModal
@@ -123,6 +146,16 @@ function MainAppPage({
         confirmLabel="Delete Forever"
         onConfirm={onConfirmPermanentDelete}
         onCancel={() => setConfirmingPermanentDelete(null)}
+      />
+
+      <ConfirmModal
+        isOpen={!!confirmingNoteDelete}
+        title="Delete Confirmation"
+        question="Delete Permanently?"
+        message="This action cannot be undone."
+        confirmLabel="Delete Forever"
+        onConfirm={onConfirmPermanentDeleteNote}
+        onCancel={() => setConfirmingNoteDelete(null)}
       />
     </div>
   );

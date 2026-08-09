@@ -13,6 +13,8 @@ function App() {
   const [error, setError] = useState("");
   const [entries, setEntries] = useState(null);
   const [stats, setStats] = useState(null);
+  const [notes, setNotes] = useState([]);
+  const [confirmingNoteDelete, setConfirmingNoteDelete] = useState(null);
   const [newSite, setNewSite] = useState("");
   const [newUsername, setNewUsername] = useState("");
   const [newEntryPassword, setNewEntryPassword] = useState("");
@@ -62,9 +64,13 @@ function App() {
   }, [entries, autoLockMinutes]);
 
   async function loadVaultData() {
-    const [entriesResult, statsResult] = await invoke("get_vault_data");
+    const [[entriesResult, statsResult], notesResult] = await Promise.all([
+      invoke("get_vault_data"),
+      invoke("get_notes"),
+    ]);
     setEntries(entriesResult);
     setStats(statsResult);
+    setNotes(notesResult);
   }
 
   async function handleCreate() {
@@ -176,6 +182,81 @@ function App() {
     }
   }
 
+  async function handleAddNote(title, body, category) {
+    setError("");
+    try {
+      await invoke("add_note", { title, body, category });
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  async function handleUpdateNote(originalTitle, title, body, category) {
+    setError("");
+    try {
+      await invoke("update_note", { originalTitle, title, body, category });
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  async function handleToggleNotePin(title) {
+    setNotes((prev) =>
+      prev.map((n) =>
+        n.title === title ? { ...n, is_favorite: !n.is_favorite } : n,
+      ),
+    );
+    try {
+      await invoke("toggle_note_favorite_cmd", { title });
+    } catch (err) {
+      setNotes((prev) =>
+        prev.map((n) =>
+          n.title === title ? { ...n, is_favorite: !n.is_favorite } : n,
+        ),
+      );
+      setError(err);
+    }
+  }
+
+  async function handleSoftDeleteNote(title) {
+    setError("");
+    try {
+      await invoke("soft_delete_note_cmd", { title });
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  async function handleRestoreNote(title) {
+    setError("");
+    try {
+      await invoke("restore_note_cmd", { title });
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  function handlePermanentDeleteNoteRequest(title) {
+    setConfirmingNoteDelete(title);
+  }
+
+  async function confirmPermanentDeleteNote() {
+    setError("");
+    try {
+      await invoke("permanently_delete_note_cmd", {
+        title: confirmingNoteDelete,
+      });
+      setConfirmingNoteDelete(null);
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
   function handleLock() {
     invoke("lock_vault").catch(() => {});
     setEntries(null);
@@ -235,6 +316,16 @@ function App() {
         onRefresh={loadVaultData}
         onLock={handleLock}
         error={error}
+        notes={notes}
+        onAddNote={handleAddNote}
+        onUpdateNote={handleUpdateNote}
+        onToggleNotePin={handleToggleNotePin}
+        onSoftDeleteNote={handleSoftDeleteNote}
+        onRestoreNote={handleRestoreNote}
+        onPermanentDeleteNoteRequest={handlePermanentDeleteNoteRequest}
+        confirmingNoteDelete={confirmingNoteDelete}
+        setConfirmingNoteDelete={setConfirmingNoteDelete}
+        onConfirmPermanentDeleteNote={confirmPermanentDeleteNote}
       />
     );
   }
