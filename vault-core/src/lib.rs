@@ -47,6 +47,43 @@ impl fmt::Display for PasswordEntry {
     }
 }
 
+#[derive(Serialize, Deserialize, Clone)]
+pub struct NoteEntry {
+    pub title: String,
+    pub body: String,
+    pub category: String,
+    #[serde(default)]
+    pub is_favorite: bool,
+    #[serde(default)]
+    pub is_deleted: bool,
+    #[serde(default)]
+    pub created_at: u64,
+    #[serde(default)]
+    pub updated_at: u64,
+}
+
+pub fn now_timestamp() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+impl NoteEntry {
+    pub fn new(title: String, body: String, category: String) -> NoteEntry {
+        let now = now_timestamp();
+        NoteEntry {
+            title,
+            body,
+            category,
+            is_favorite: false,
+            is_deleted: false,
+            created_at: now,
+            updated_at: now,
+        }
+    }
+}
+
 pub fn hash_master_password(password: &str) -> String {
     let salt = SaltString::generate(&mut OsRng);
     let argon2 = Argon2::default();
@@ -106,12 +143,15 @@ pub fn derive_key(password: &str, salt: &[u8]) -> [u8; 32] {
 #[derive(Serialize, Deserialize)]
 pub struct Vault {
     pub entries: Vec<PasswordEntry>,
+    #[serde(default)]
+    pub notes: Vec<NoteEntry>,
 }
 
 impl Vault {
     pub fn new() -> Vault {
         Vault {
             entries: Vec::new(),
+            notes: Vec::new(),
         }
     }
 }
@@ -240,6 +280,39 @@ pub fn permanently_delete_entry(vault: &mut Vault, site: &str) -> bool {
     let original_len = vault.entries.len();
     vault.entries.retain(|e| e.site != site);
     vault.entries.len() != original_len
+}
+
+pub fn toggle_note_favorite(vault: &mut Vault, title: &str) -> bool {
+    if let Some(note) = vault.notes.iter_mut().find(|n| n.title == title) {
+        note.is_favorite = !note.is_favorite;
+        true
+    } else {
+        false
+    }
+}
+
+pub fn soft_delete_note(vault: &mut Vault, title: &str) -> bool {
+    if let Some(note) = vault.notes.iter_mut().find(|n| n.title == title) {
+        note.is_deleted = true;
+        true
+    } else {
+        false
+    }
+}
+
+pub fn restore_note(vault: &mut Vault, title: &str) -> bool {
+    if let Some(note) = vault.notes.iter_mut().find(|n| n.title == title) {
+        note.is_deleted = false;
+        true
+    } else {
+        false
+    }
+}
+
+pub fn permanently_delete_note(vault: &mut Vault, title: &str) -> bool {
+    let original_len = vault.notes.len();
+    vault.notes.retain(|n| n.title != title);
+    vault.notes.len() != original_len
 }
 
 pub struct VaultStats {

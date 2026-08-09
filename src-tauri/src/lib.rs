@@ -225,6 +225,116 @@ fn password_strength_cmd(password: String) -> String {
     vault_core::password_strength(&password).to_string()
 }
 
+#[tauri::command]
+fn get_notes(state: State<AppState>) -> Result<Vec<vault_core::NoteEntry>, String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    Ok(vault.notes)
+}
+
+#[tauri::command]
+fn add_note(
+    title: String,
+    body: String,
+    category: String,
+    state: State<AppState>,
+) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+
+    vault
+        .notes
+        .push(vault_core::NoteEntry::new(title, body, category));
+    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    Ok(())
+}
+
+#[tauri::command]
+fn update_note(
+    original_title: String,
+    title: String,
+    body: String,
+    category: String,
+    state: State<AppState>,
+) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+
+    match vault.notes.iter_mut().find(|n| n.title == original_title) {
+        Some(note) => {
+            note.title = title;
+            note.body = body;
+            note.category = category;
+            note.updated_at = vault_core::now_timestamp();
+            vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+            Ok(())
+        }
+        None => Err("Note not found.".to_string()),
+    }
+}
+
+#[tauri::command]
+fn toggle_note_favorite_cmd(title: String, state: State<AppState>) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    if vault_core::toggle_note_favorite(&mut vault, &title) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+        Ok(())
+    } else {
+        Err("Note not found.".to_string())
+    }
+}
+
+#[tauri::command]
+fn soft_delete_note_cmd(title: String, state: State<AppState>) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    if vault_core::soft_delete_note(&mut vault, &title) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+        Ok(())
+    } else {
+        Err("Note not found.".to_string())
+    }
+}
+
+#[tauri::command]
+fn restore_note_cmd(title: String, state: State<AppState>) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    if vault_core::restore_note(&mut vault, &title) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+        Ok(())
+    } else {
+        Err("Note not found.".to_string())
+    }
+}
+
+#[tauri::command]
+fn permanently_delete_note_cmd(title: String, state: State<AppState>) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    if vault_core::permanently_delete_note(&mut vault, &title) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+        Ok(())
+    } else {
+        Err("Note not found.".to_string())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -244,7 +354,14 @@ pub fn run() {
             permanently_delete_cmd,
             toggle_favorite_cmd,
             generate_password_cmd,
-            password_strength_cmd
+            password_strength_cmd,
+            get_notes,
+            add_note,
+            update_note,
+            toggle_note_favorite_cmd,
+            soft_delete_note_cmd,
+            restore_note_cmd,
+            permanently_delete_note_cmd
         ])
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
