@@ -104,6 +104,39 @@ pub fn verify_master_password(password: &str, stored_hash: &str) -> bool {
         .is_ok()
 }
 
+pub fn change_master_password(
+    dir: &std::path::Path,
+    old_password: &str,
+    new_password: &str,
+) -> Result<[u8; 32], String> {
+    let mut hash_path = dir.to_path_buf();
+    hash_path.push("vault.hash");
+    let stored_hash = std::fs::read_to_string(&hash_path).map_err(|e| e.to_string())?;
+
+    if !verify_master_password(old_password, &stored_hash) {
+        return Err("Incorrect current password.".to_string());
+    }
+
+    let mut salt_path = dir.to_path_buf();
+    salt_path.push("vault.salt");
+    let old_salt = load_salt(salt_path.to_str().unwrap());
+    let old_key = derive_key(old_password, &old_salt);
+
+    let mut vault_path = dir.to_path_buf();
+    vault_path.push("vault.caraxes");
+    let vault = load_vault(&old_key, vault_path.to_str().unwrap());
+
+    let new_salt = generate_salt();
+    let new_key = derive_key(new_password, &new_salt);
+    save_vault(&vault, &new_key, vault_path.to_str().unwrap());
+    save_salt(&new_salt, salt_path.to_str().unwrap());
+
+    let new_hash = hash_master_password(new_password);
+    std::fs::write(&hash_path, new_hash).map_err(|e| e.to_string())?;
+
+    Ok(new_key)
+}
+
 pub fn encrypt_password(key: &[u8; 32], plaintext: &str) -> (Vec<u8>, Vec<u8>) {
     let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(key));
 

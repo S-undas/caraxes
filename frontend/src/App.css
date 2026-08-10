@@ -1253,6 +1253,10 @@ select {
   color: var(--text-muted);
 }
 
+.settings-row-icon svg {
+  color: var(--text-secondary);
+}
+
 /* ==== SECURE NOTES ==== */
 .notes-layout-split {
   display: flex;

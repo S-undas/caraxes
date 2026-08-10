@@ -335,6 +335,18 @@ fn permanently_delete_note_cmd(title: String, state: State<AppState>) -> Result<
     }
 }
 
+#[tauri::command]
+fn change_master_password_cmd(
+    old_password: String,
+    new_password: String,
+    state: State<AppState>,
+) -> Result<(), String> {
+    let dir = vault_dir()?;
+    let new_key = vault_core::change_master_password(&dir, &old_password, &new_password)?;
+    *state.key.lock().map_err(|_| "internal error".to_string())? = Some(new_key);
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -361,7 +373,8 @@ pub fn run() {
             toggle_note_favorite_cmd,
             soft_delete_note_cmd,
             restore_note_cmd,
-            permanently_delete_note_cmd
+            permanently_delete_note_cmd,
+            change_master_password_cmd
         ])
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
