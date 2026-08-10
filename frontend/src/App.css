@@ -123,6 +123,7 @@ button {
   cursor: pointer;
   font-weight: 500;
   font-size: 14px;
+  white-space: nowrap;
 }
 
 button:hover {
@@ -393,12 +394,16 @@ select {
 /* ==== APP SHELL ==== */
 .app-shell {
   display: flex;
+  width: 100%;
+  overflow-x: hidden;
 }
 
 .main-content {
   flex: 1;
+  min-width: 0;
   padding: 32px 10px 32px 20px;
   background-color: #0d0e10;
+  overflow-x: hidden;
 }
 
 /* ==== SIDEBAR ==== */
@@ -1252,7 +1257,9 @@ select {
 .notes-layout-split {
   display: flex;
   gap: 20px;
-  align-items: stretch;
+  align-items: flex-start;
+  width: 100%;
+  overflow: hidden;
 }
 
 .view-header {
@@ -1276,13 +1283,14 @@ select {
 .notes-main {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
 }
 
 .notes-header-actions {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-left: 350px;
+  margin-left: auto;
 }
 
 .notes-tabs {
@@ -1302,8 +1310,9 @@ select {
 
 .note-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 16px;
+  width: 100%;
 }
 
 .note-card {
@@ -1362,14 +1371,20 @@ select {
 
 /* ==== NOTE DETAIL / NEW NOTE PANEL ==== */
 .note-panel {
-  width: 380px;
+  width: 360px;
+  max-width: 40vw;
   flex-shrink: 0;
   background-color: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 18px 20px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
-  height: fit-content;
+  position: sticky;
+  top: 0;
+  min-height: calc(100vh - 64px);
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
 }
 
 .note-panel-header {
@@ -1389,10 +1404,11 @@ select {
 }
 
 .note-title-input {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
+  padding: 10px 14px;
   margin-top: 4px;
-  margin-bottom: 12px;
+  margin-bottom: 20px;
 }
 
 .note-pin-btn.active {
@@ -1412,6 +1428,7 @@ select {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  margin-top: 16px;
   margin-bottom: 16px;
 }
 
@@ -1454,9 +1471,10 @@ select {
 .note-body-input {
   width: 100%;
   display: block;
-  resize: vertical;
+  resize: none;
   font-family: inherit;
-  min-height: 220px;
+  flex: 1;
+  min-height: 150px;
   background-color: var(--bg-secondary);
   border: 1px solid var(--border);
   color: var(--text-primary);
@@ -1514,4 +1532,24 @@ select {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.note-trash-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.note-trash-actions button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.note-card:has(.note-trash-actions) {
+  min-height: 240px;
 }

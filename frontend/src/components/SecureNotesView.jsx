@@ -60,9 +60,7 @@ function SecureNotesView({
     <div className={selected !== undefined ? "notes-layout-split" : ""}>
       <div className="notes-main">
         <div className="view-header">
-          <div className="view-header-icon view-header-icon-neutral">
-            <FileText size={22} color="var(--accent)" />
-          </div>
+          <FileText size={22} color="var(--accent)" />
           <div>
             <h1>Secure Notes</h1>
             <p>Encrypted notes, only visible to you.</p>
@@ -80,10 +78,12 @@ function SecureNotesView({
               />
               <span className="search-kbd">Ctrl K</span>
             </div>
-            <button onClick={() => setSelected(null)}>
-              <Plus size={16} />
-              New Note
-            </button>
+            {selected === undefined && (
+              <button onClick={() => setSelected(null)}>
+                <Plus size={16} />
+                New Note
+              </button>
+            )}
           </div>
         </div>
 
@@ -175,10 +175,7 @@ function SecureNotesView({
                 </p>
 
                 {tab === "trash" && (
-                  <div
-                    className="trash-item-actions"
-                    style={{ marginTop: "10px" }}
-                  >
+                  <div className="note-trash-actions">
                     <button
                       className="btn-secondary"
                       onClick={(e) => {
@@ -205,7 +202,7 @@ function SecureNotesView({
             );
           })}
 
-          {tab !== "trash" && (
+          {tab === "all" && (
             <div
               className="note-card note-card-new"
               onClick={() => setSelected(null)}
