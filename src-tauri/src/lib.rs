@@ -347,6 +347,146 @@ fn change_master_password_cmd(
     Ok(())
 }
 
+#[tauri::command]
+fn get_cards(state: State<AppState>) -> Result<Vec<vault_core::CardEntry>, String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    Ok(vault.cards)
+}
+
+#[tauri::command]
+fn add_card(
+    card_number: String,
+    cardholder_name: String,
+    expiry: String,
+    cvv: String,
+    nickname: String,
+    issuer: String,
+    theme: String,
+    state: State<AppState>,
+) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+
+    if vault
+        .cards
+        .iter()
+        .any(|c| !c.is_deleted && c.nickname.eq_ignore_ascii_case(&nickname))
+    {
+        return Err(format!("A card named '{}' already exists.", nickname));
+    }
+
+    vault.cards.push(vault_core::CardEntry::new(
+        card_number,
+        cardholder_name,
+        expiry,
+        cvv,
+        nickname,
+        issuer,
+        theme,
+    ));
+    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    Ok(())
+}
+
+#[tauri::command]
+fn update_card(
+    original_nickname: String,
+    card_number: String,
+    cardholder_name: String,
+    expiry: String,
+    cvv: String,
+    nickname: String,
+    issuer: String,
+    theme: String,
+    state: State<AppState>,
+) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+
+    match vault
+        .cards
+        .iter_mut()
+        .find(|c| c.nickname == original_nickname)
+    {
+        Some(card) => {
+            card.card_number = card_number;
+            card.cardholder_name = cardholder_name;
+            card.expiry = expiry;
+            card.cvv = cvv;
+            card.nickname = nickname;
+            card.issuer = issuer;
+            card.theme = theme;
+            card.updated_at = vault_core::now_timestamp();
+            vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+            Ok(())
+        }
+        None => Err("Card not found.".to_string()),
+    }
+}
+
+#[tauri::command]
+fn toggle_card_favorite_cmd(nickname: String, state: State<AppState>) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    if vault_core::toggle_card_favorite(&mut vault, &nickname) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+        Ok(())
+    } else {
+        Err("Card not found.".to_string())
+    }
+}
+
+#[tauri::command]
+fn soft_delete_card_cmd(nickname: String, state: State<AppState>) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    if vault_core::soft_delete_card(&mut vault, &nickname) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+        Ok(())
+    } else {
+        Err("Card not found.".to_string())
+    }
+}
+
+#[tauri::command]
+fn restore_card_cmd(nickname: String, state: State<AppState>) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    if vault_core::restore_card(&mut vault, &nickname) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+        Ok(())
+    } else {
+        Err("Card not found.".to_string())
+    }
+}
+
+#[tauri::command]
+fn permanently_delete_card_cmd(nickname: String, state: State<AppState>) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    if vault_core::permanently_delete_card(&mut vault, &nickname) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+        Ok(())
+    } else {
+        Err("Card not found.".to_string())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -374,7 +514,14 @@ pub fn run() {
             soft_delete_note_cmd,
             restore_note_cmd,
             permanently_delete_note_cmd,
-            change_master_password_cmd
+            change_master_password_cmd,
+            get_cards,
+            add_card,
+            update_card,
+            toggle_card_favorite_cmd,
+            soft_delete_card_cmd,
+            restore_card_cmd,
+            permanently_delete_card_cmd
         ])
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {

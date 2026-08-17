@@ -178,6 +178,8 @@ pub struct Vault {
     pub entries: Vec<PasswordEntry>,
     #[serde(default)]
     pub notes: Vec<NoteEntry>,
+    #[serde(default)]
+    pub cards: Vec<CardEntry>,
 }
 
 impl Vault {
@@ -185,6 +187,7 @@ impl Vault {
         Vault {
             entries: Vec::new(),
             notes: Vec::new(),
+            cards: Vec::new(),
         }
     }
 }
@@ -392,4 +395,83 @@ pub fn compute_stats(vault: &Vault) -> VaultStats {
         duplicates: duplicate_count,
         recently_added,
     }
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct CardEntry {
+    pub card_number: String,
+    pub cardholder_name: String,
+    pub expiry: String,
+    pub cvv: String,
+    pub nickname: String,
+    pub issuer: String,
+    pub theme: String,
+    #[serde(default)]
+    pub is_favorite: bool,
+    #[serde(default)]
+    pub is_deleted: bool,
+    #[serde(default)]
+    pub created_at: u64,
+    #[serde(default)]
+    pub updated_at: u64,
+}
+
+impl CardEntry {
+    pub fn new(
+        card_number: String,
+        cardholder_name: String,
+        expiry: String,
+        cvv: String,
+        nickname: String,
+        issuer: String,
+        theme: String,
+    ) -> CardEntry {
+        let now = now_timestamp();
+        CardEntry {
+            card_number,
+            cardholder_name,
+            expiry,
+            cvv,
+            nickname,
+            issuer,
+            theme,
+            is_favorite: false,
+            is_deleted: false,
+            created_at: now,
+            updated_at: now,
+        }
+    }
+}
+
+pub fn toggle_card_favorite(vault: &mut Vault, nickname: &str) -> bool {
+    if let Some(c) = vault.cards.iter_mut().find(|c| c.nickname == nickname) {
+        c.is_favorite = !c.is_favorite;
+        true
+    } else {
+        false
+    }
+}
+
+pub fn soft_delete_card(vault: &mut Vault, nickname: &str) -> bool {
+    if let Some(c) = vault.cards.iter_mut().find(|c| c.nickname == nickname) {
+        c.is_deleted = true;
+        true
+    } else {
+        false
+    }
+}
+
+pub fn restore_card(vault: &mut Vault, nickname: &str) -> bool {
+    if let Some(c) = vault.cards.iter_mut().find(|c| c.nickname == nickname) {
+        c.is_deleted = false;
+        true
+    } else {
+        false
+    }
+}
+
+pub fn permanently_delete_card(vault: &mut Vault, nickname: &str) -> bool {
+    let original_len = vault.cards.len();
+    vault.cards.retain(|c| c.nickname != nickname);
+    vault.cards.len() != original_len
 }

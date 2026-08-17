@@ -715,6 +715,12 @@ select {
   font-size: 14px;
 }
 
+.entry-icon-initial-color {
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+}
+
 .entry-site {
   font-weight: 600;
   font-size: 15px;
@@ -1271,6 +1277,7 @@ select {
   align-items: center;
   gap: 14px;
   flex-wrap: nowrap;
+  margin-bottom: 24px;
 }
 
 .view-header > div:nth-child(2) {
@@ -1297,9 +1304,11 @@ select {
   margin-left: auto;
 }
 
-.notes-tabs {
+.filter-tabs.notes-tabs {
+  display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 8px;
 }
 
 .notes-sort-select {
@@ -1373,7 +1382,42 @@ select {
   margin-top: auto;
 }
 
-/* ==== NOTE DETAIL / NEW NOTE PANEL ==== */
+.note-card-new {
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed var(--accent);
+  color: var(--accent);
+  background: transparent;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.note-card-new:hover {
+  background-color: rgba(151, 35, 20, 0.08);
+}
+
+.note-trash-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.note-trash-actions button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.note-card:has(.note-trash-actions) {
+  min-height: 240px;
+}
+
+/* ==== NOTE DETAIL / NEW NOTE PANEL (shared with Cards) ==== */
 .note-panel {
   width: 360px;
   max-width: 40vw;
@@ -1419,20 +1463,11 @@ select {
   color: var(--accent);
 }
 
-.note-category-tag {
-  display: inline-block;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 6px;
-  margin-bottom: 12px;
-}
-
 .note-category-pills {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: 16px;
+  margin-top: 4px;
   margin-bottom: 16px;
 }
 
@@ -1449,12 +1484,6 @@ select {
 
 .note-category-pill.active {
   border-width: 1px;
-}
-
-.note-panel-timestamp {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-bottom: 8px;
 }
 
 .note-panel label {
@@ -1497,28 +1526,6 @@ select {
   color: var(--text-muted);
 }
 
-.note-panel-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 20px;
-}
-
-.note-card-new {
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 2px dashed var(--accent);
-  color: var(--accent);
-  background: transparent;
-  font-weight: 600;
-  font-size: 14px;
-}
-
-.note-card-new:hover {
-  background-color: rgba(151, 35, 20, 0.08);
-}
-
 .note-panel-footer {
   display: flex;
   align-items: center;
@@ -1538,22 +1545,179 @@ select {
   gap: 8px;
 }
 
-.note-trash-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
+/* ==== CARDS ==== */
+.card-grid-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  max-width: 900px;
 }
 
-.note-trash-actions button {
-  flex: 1;
+.notes-layout-split .card-grid-tiles {
+  grid-template-columns: repeat(2, 1fr);
+  max-width: none;
+}
+
+.card-tile {
+  border-radius: 16px;
+  padding: 22px;
+  aspect-ratio: 1.586 / 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
+  border: 1px solid transparent;
+}
+
+.card-tile:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5);
+  border-color: var(--accent);
+}
+
+.card-tile-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.card-tile-network {
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+.card-tile-chip-row {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 10px;
+  justify-content: space-between;
+}
+
+.card-tile-chip {
+  width: 36px;
+  height: 26px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #d4af7a, #a8823e);
+}
+
+.card-tile-contactless {
+  transform: rotate(90deg);
+  opacity: 0.85;
+}
+
+.card-tile-number {
+  font-size: 16px;
+  letter-spacing: 2px;
+  font-family: "Consolas", monospace;
+}
+
+.card-tile-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.card-tile-holder {
+  font-size: 12px;
+  opacity: 0.85;
+  text-transform: uppercase;
+}
+
+.card-tile-nickname {
+  font-size: 11px;
+  opacity: 0.65;
+}
+
+.card-tile-expiry {
+  font-size: 12px;
+  opacity: 0.8;
+  font-family: "Consolas", monospace;
+}
+
+.card-tile-trash-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card-network-preview {
+  font-size: 11px;
+  color: var(--accent);
+  font-weight: 600;
+  margin-top: 4px;
+  margin-bottom: 8px;
+}
+
+.card-expiry-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.theme-auto-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.theme-auto-preview {
+  width: 32px;
+  height: 22px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+.theme-auto-label {
+  font-size: 13px;
+  color: var(--text-secondary);
+  flex: 1;
+}
+
+.theme-customize-btn {
+  padding: 6px 12px;
   font-size: 12px;
 }
 
-.note-card:has(.note-trash-actions) {
-  min-height: 240px;
+.card-tile[data-pattern="chevron"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    105deg,
+    transparent 60%,
+    rgba(255, 255, 255, 0.06) 60%
+  );
+  pointer-events: none;
+}
+
+.card-tile[data-pattern="dots"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    rgba(255, 255, 255, 0.08) 1px,
+    transparent 1px
+  );
+  background-size: 10px 10px;
+  pointer-events: none;
+}
+
+.card-tile[data-pattern="stripe"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.04) 0 2px,
+    transparent 2px 10px
+  );
+  pointer-events: none;
 }

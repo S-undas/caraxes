@@ -14,6 +14,8 @@ function App() {
   const [entries, setEntries] = useState(null);
   const [stats, setStats] = useState(null);
   const [notes, setNotes] = useState([]);
+  const [cards, setCards] = useState([]);
+  const [confirmingCardDelete, setConfirmingCardDelete] = useState(null);
   const [confirmingNoteDelete, setConfirmingNoteDelete] = useState(null);
   const [newSite, setNewSite] = useState("");
   const [newUsername, setNewUsername] = useState("");
@@ -64,13 +66,16 @@ function App() {
   }, [entries, autoLockMinutes]);
 
   async function loadVaultData() {
-    const [[entriesResult, statsResult], notesResult] = await Promise.all([
-      invoke("get_vault_data"),
-      invoke("get_notes"),
-    ]);
+    const [[entriesResult, statsResult], notesResult, cardsResult] =
+      await Promise.all([
+        invoke("get_vault_data"),
+        invoke("get_notes"),
+        invoke("get_cards"),
+      ]);
     setEntries(entriesResult);
     setStats(statsResult);
     setNotes(notesResult);
+    setCards(cardsResult);
   }
 
   async function handleCreate() {
@@ -257,6 +262,115 @@ function App() {
     }
   }
 
+  async function handleAddCard(
+    cardNumber,
+    cardholderName,
+    expiry,
+    cvv,
+    nickname,
+    issuer,
+    theme,
+  ) {
+    setError("");
+    try {
+      await invoke("add_card", {
+        cardNumber,
+        cardholderName,
+        expiry,
+        cvv,
+        nickname,
+        issuer,
+        theme,
+      });
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  async function handleUpdateCard(
+    originalNickname,
+    cardNumber,
+    cardholderName,
+    expiry,
+    cvv,
+    nickname,
+    issuer,
+    theme,
+  ) {
+    setError("");
+    try {
+      await invoke("update_card", {
+        originalNickname,
+        cardNumber,
+        cardholderName,
+        expiry,
+        cvv,
+        nickname,
+        issuer,
+        theme,
+      });
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  async function handleToggleCardPin(nickname) {
+    setCards((prev) =>
+      prev.map((c) =>
+        c.nickname === nickname ? { ...c, is_favorite: !c.is_favorite } : c,
+      ),
+    );
+    try {
+      await invoke("toggle_card_favorite_cmd", { nickname });
+    } catch (err) {
+      setCards((prev) =>
+        prev.map((c) =>
+          c.nickname === nickname ? { ...c, is_favorite: !c.is_favorite } : c,
+        ),
+      );
+      setError(err);
+    }
+  }
+
+  async function handleSoftDeleteCard(nickname) {
+    setError("");
+    try {
+      await invoke("soft_delete_card_cmd", { nickname });
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  async function handleRestoreCard(nickname) {
+    setError("");
+    try {
+      await invoke("restore_card_cmd", { nickname });
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  function handlePermanentDeleteCardRequest(nickname) {
+    setConfirmingCardDelete(nickname);
+  }
+
+  async function confirmPermanentDeleteCard() {
+    setError("");
+    try {
+      await invoke("permanently_delete_card_cmd", {
+        nickname: confirmingCardDelete,
+      });
+      setConfirmingCardDelete(null);
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
   function handleLock() {
     invoke("lock_vault").catch(() => {});
     setEntries(null);
@@ -326,6 +440,16 @@ function App() {
         confirmingNoteDelete={confirmingNoteDelete}
         setConfirmingNoteDelete={setConfirmingNoteDelete}
         onConfirmPermanentDeleteNote={confirmPermanentDeleteNote}
+        cards={cards}
+        onAddCard={handleAddCard}
+        onUpdateCard={handleUpdateCard}
+        onToggleCardPin={handleToggleCardPin}
+        onSoftDeleteCard={handleSoftDeleteCard}
+        onRestoreCard={handleRestoreCard}
+        onPermanentDeleteCardRequest={handlePermanentDeleteCardRequest}
+        confirmingCardDelete={confirmingCardDelete}
+        setConfirmingCardDelete={setConfirmingCardDelete}
+        onConfirmPermanentDeleteCard={confirmPermanentDeleteCard}
       />
     );
   }
