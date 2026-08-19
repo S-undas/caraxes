@@ -180,6 +180,8 @@ pub struct Vault {
     pub notes: Vec<NoteEntry>,
     #[serde(default)]
     pub cards: Vec<CardEntry>,
+    #[serde(default)]
+    pub identities: Vec<IdentityEntry>,
 }
 
 impl Vault {
@@ -188,6 +190,7 @@ impl Vault {
             entries: Vec::new(),
             notes: Vec::new(),
             cards: Vec::new(),
+            identities: Vec::new(),
         }
     }
 }
@@ -474,4 +477,77 @@ pub fn permanently_delete_card(vault: &mut Vault, nickname: &str) -> bool {
     let original_len = vault.cards.len();
     vault.cards.retain(|c| c.nickname != nickname);
     vault.cards.len() != original_len
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct IdentityEntry {
+    pub label: String,
+    pub full_name: String,
+    pub email: String,
+    pub phone: String,
+    pub address: String,
+    #[serde(default)]
+    pub is_favorite: bool,
+    #[serde(default)]
+    pub is_deleted: bool,
+    #[serde(default)]
+    pub created_at: u64,
+    #[serde(default)]
+    pub updated_at: u64,
+}
+
+impl IdentityEntry {
+    pub fn new(
+        label: String,
+        full_name: String,
+        email: String,
+        phone: String,
+        address: String,
+    ) -> IdentityEntry {
+        let now = now_timestamp();
+        IdentityEntry {
+            label,
+            full_name,
+            email,
+            phone,
+            address,
+            is_favorite: false,
+            is_deleted: false,
+            created_at: now,
+            updated_at: now,
+        }
+    }
+}
+
+pub fn toggle_identity_favorite(vault: &mut Vault, label: &str) -> bool {
+    if let Some(i) = vault.identities.iter_mut().find(|i| i.label == label) {
+        i.is_favorite = !i.is_favorite;
+        true
+    } else {
+        false
+    }
+}
+
+pub fn soft_delete_identity(vault: &mut Vault, label: &str) -> bool {
+    if let Some(i) = vault.identities.iter_mut().find(|i| i.label == label) {
+        i.is_deleted = true;
+        true
+    } else {
+        false
+    }
+}
+
+pub fn restore_identity(vault: &mut Vault, label: &str) -> bool {
+    if let Some(i) = vault.identities.iter_mut().find(|i| i.label == label) {
+        i.is_deleted = false;
+        true
+    } else {
+        false
+    }
+}
+
+pub fn permanently_delete_identity(vault: &mut Vault, label: &str) -> bool {
+    let original_len = vault.identities.len();
+    vault.identities.retain(|i| i.label != label);
+    vault.identities.len() != original_len
 }

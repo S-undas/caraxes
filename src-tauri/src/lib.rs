@@ -487,6 +487,134 @@ fn permanently_delete_card_cmd(nickname: String, state: State<AppState>) -> Resu
     }
 }
 
+#[tauri::command]
+fn get_identities(state: State<AppState>) -> Result<Vec<vault_core::IdentityEntry>, String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    Ok(vault.identities)
+}
+
+#[tauri::command]
+fn add_identity(
+    label: String,
+    full_name: String,
+    email: String,
+    phone: String,
+    address: String,
+    state: State<AppState>,
+) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+
+    if vault
+        .identities
+        .iter()
+        .any(|i| !i.is_deleted && i.label.eq_ignore_ascii_case(&label))
+    {
+        return Err(format!("An identity named '{}' already exists.", label));
+    }
+
+    vault.identities.push(vault_core::IdentityEntry::new(
+        label, full_name, email, phone, address,
+    ));
+    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    Ok(())
+}
+
+#[tauri::command]
+fn update_identity(
+    original_label: String,
+    label: String,
+    full_name: String,
+    email: String,
+    phone: String,
+    address: String,
+    state: State<AppState>,
+) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+
+    match vault
+        .identities
+        .iter_mut()
+        .find(|i| i.label == original_label)
+    {
+        Some(identity) => {
+            identity.label = label;
+            identity.full_name = full_name;
+            identity.email = email;
+            identity.phone = phone;
+            identity.address = address;
+            identity.updated_at = vault_core::now_timestamp();
+            vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+            Ok(())
+        }
+        None => Err("Identity not found.".to_string()),
+    }
+}
+
+#[tauri::command]
+fn toggle_identity_favorite_cmd(label: String, state: State<AppState>) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    if vault_core::toggle_identity_favorite(&mut vault, &label) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+        Ok(())
+    } else {
+        Err("Identity not found.".to_string())
+    }
+}
+
+#[tauri::command]
+fn soft_delete_identity_cmd(label: String, state: State<AppState>) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    if vault_core::soft_delete_identity(&mut vault, &label) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+        Ok(())
+    } else {
+        Err("Identity not found.".to_string())
+    }
+}
+
+#[tauri::command]
+fn restore_identity_cmd(label: String, state: State<AppState>) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    if vault_core::restore_identity(&mut vault, &label) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+        Ok(())
+    } else {
+        Err("Identity not found.".to_string())
+    }
+}
+
+#[tauri::command]
+fn permanently_delete_identity_cmd(label: String, state: State<AppState>) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    if vault_core::permanently_delete_identity(&mut vault, &label) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+        Ok(())
+    } else {
+        Err("Identity not found.".to_string())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -521,7 +649,14 @@ pub fn run() {
             toggle_card_favorite_cmd,
             soft_delete_card_cmd,
             restore_card_cmd,
-            permanently_delete_card_cmd
+            permanently_delete_card_cmd,
+            get_identities,
+            add_identity,
+            update_identity,
+            toggle_identity_favorite_cmd,
+            soft_delete_identity_cmd,
+            restore_identity_cmd,
+            permanently_delete_identity_cmd
         ])
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {

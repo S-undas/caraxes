@@ -7,6 +7,7 @@ import ConfirmModal from "../components/ConfirmModal";
 import EditPasswordModal from "../components/EditPasswordModal";
 import SecureNotesView from "../components/SecureNotesView";
 import CardsView from "../components/CardsView";
+import IdentitiesView from "../components/IdentitiesView";
 
 function MainAppPage({
   entries,
@@ -62,6 +63,16 @@ function MainAppPage({
   confirmingCardDelete,
   setConfirmingCardDelete,
   onConfirmPermanentDeleteCard,
+  identities,
+  onAddIdentity,
+  onUpdateIdentity,
+  onToggleIdentityPin,
+  onSoftDeleteIdentity,
+  onRestoreIdentity,
+  onPermanentDeleteIdentityRequest,
+  confirmingIdentityDelete,
+  setConfirmingIdentityDelete,
+  onConfirmPermanentDeleteIdentity,
 }) {
   const editingEntry = entries.find((e) => e.site === editingSite) || null;
   return (
@@ -141,6 +152,18 @@ function MainAppPage({
             onPermanentDeleteRequest={onPermanentDeleteCardRequest}
           />
         )}
+
+        {activeView === "identities" && (
+          <IdentitiesView
+            identities={identities}
+            onAddIdentity={onAddIdentity}
+            onUpdateIdentity={onUpdateIdentity}
+            onTogglePin={onToggleIdentityPin}
+            onSoftDelete={onSoftDeleteIdentity}
+            onRestore={onRestoreIdentity}
+            onPermanentDeleteRequest={onPermanentDeleteIdentityRequest}
+          />
+        )}
       </div>
 
       <EditPasswordModal
@@ -189,6 +212,16 @@ function MainAppPage({
         confirmLabel="Delete Forever"
         onConfirm={onConfirmPermanentDeleteCard}
         onCancel={() => setConfirmingCardDelete(null)}
+      />
+
+      <ConfirmModal
+        isOpen={!!confirmingIdentityDelete}
+        title="Delete Confirmation"
+        question="Delete Permanently?"
+        message="This action cannot be undone."
+        confirmLabel="Delete Forever"
+        onConfirm={onConfirmPermanentDeleteIdentity}
+        onCancel={() => setConfirmingIdentityDelete(null)}
       />
     </div>
   );

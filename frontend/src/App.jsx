@@ -15,8 +15,11 @@ function App() {
   const [stats, setStats] = useState(null);
   const [notes, setNotes] = useState([]);
   const [cards, setCards] = useState([]);
+  const [identities, setIdentities] = useState([]);
   const [confirmingCardDelete, setConfirmingCardDelete] = useState(null);
   const [confirmingNoteDelete, setConfirmingNoteDelete] = useState(null);
+  const [confirmingIdentityDelete, setConfirmingIdentityDelete] =
+    useState(null);
   const [newSite, setNewSite] = useState("");
   const [newUsername, setNewUsername] = useState("");
   const [newEntryPassword, setNewEntryPassword] = useState("");
@@ -66,16 +69,22 @@ function App() {
   }, [entries, autoLockMinutes]);
 
   async function loadVaultData() {
-    const [[entriesResult, statsResult], notesResult, cardsResult] =
-      await Promise.all([
-        invoke("get_vault_data"),
-        invoke("get_notes"),
-        invoke("get_cards"),
-      ]);
+    const [
+      [entriesResult, statsResult],
+      notesResult,
+      cardsResult,
+      identitiesResult,
+    ] = await Promise.all([
+      invoke("get_vault_data"),
+      invoke("get_notes"),
+      invoke("get_cards"),
+      invoke("get_identities"),
+    ]);
     setEntries(entriesResult);
     setStats(statsResult);
     setNotes(notesResult);
     setCards(cardsResult);
+    setIdentities(identitiesResult);
   }
 
   async function handleCreate() {
@@ -371,6 +380,95 @@ function App() {
     }
   }
 
+  async function handleAddIdentity(label, fullName, email, phone, address) {
+    setError("");
+    try {
+      await invoke("add_identity", { label, fullName, email, phone, address });
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  async function handleUpdateIdentity(
+    originalLabel,
+    label,
+    fullName,
+    email,
+    phone,
+    address,
+  ) {
+    setError("");
+    try {
+      await invoke("update_identity", {
+        originalLabel,
+        label,
+        fullName,
+        email,
+        phone,
+        address,
+      });
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  async function handleToggleIdentityPin(label) {
+    setIdentities((prev) =>
+      prev.map((i) =>
+        i.label === label ? { ...i, is_favorite: !i.is_favorite } : i,
+      ),
+    );
+    try {
+      await invoke("toggle_identity_favorite_cmd", { label });
+    } catch (err) {
+      setIdentities((prev) =>
+        prev.map((i) =>
+          i.label === label ? { ...i, is_favorite: !i.is_favorite } : i,
+        ),
+      );
+      setError(err);
+    }
+  }
+
+  async function handleSoftDeleteIdentity(label) {
+    setError("");
+    try {
+      await invoke("soft_delete_identity_cmd", { label });
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  async function handleRestoreIdentity(label) {
+    setError("");
+    try {
+      await invoke("restore_identity_cmd", { label });
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
+  function handlePermanentDeleteIdentityRequest(label) {
+    setConfirmingIdentityDelete(label);
+  }
+
+  async function confirmPermanentDeleteIdentity() {
+    setError("");
+    try {
+      await invoke("permanently_delete_identity_cmd", {
+        label: confirmingIdentityDelete,
+      });
+      setConfirmingIdentityDelete(null);
+      await loadVaultData();
+    } catch (err) {
+      setError(err);
+    }
+  }
+
   function handleLock() {
     invoke("lock_vault").catch(() => {});
     setEntries(null);
@@ -450,6 +548,16 @@ function App() {
         confirmingCardDelete={confirmingCardDelete}
         setConfirmingCardDelete={setConfirmingCardDelete}
         onConfirmPermanentDeleteCard={confirmPermanentDeleteCard}
+        identities={identities}
+        onAddIdentity={handleAddIdentity}
+        onUpdateIdentity={handleUpdateIdentity}
+        onToggleIdentityPin={handleToggleIdentityPin}
+        onSoftDeleteIdentity={handleSoftDeleteIdentity}
+        onRestoreIdentity={handleRestoreIdentity}
+        onPermanentDeleteIdentityRequest={handlePermanentDeleteIdentityRequest}
+        confirmingIdentityDelete={confirmingIdentityDelete}
+        setConfirmingIdentityDelete={setConfirmingIdentityDelete}
+        onConfirmPermanentDeleteIdentity={confirmPermanentDeleteIdentity}
       />
     );
   }

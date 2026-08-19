@@ -1721,3 +1721,29 @@ select {
   );
   pointer-events: none;
 }
+
+/* ==== IDENTITIES ==== */
+.identity-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background-color: rgba(151, 35, 20, 0.15);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.identity-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.identity-card {
+  min-height: unset;
+}
