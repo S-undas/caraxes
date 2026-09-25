@@ -500,9 +500,12 @@ fn get_identities(state: State<AppState>) -> Result<Vec<vault_core::IdentityEntr
 fn add_identity(
     label: String,
     full_name: String,
-    email: String,
-    phone: String,
-    address: String,
+    field2_label: String,
+    field2_value: String,
+    field3_label: String,
+    field3_value: String,
+    field4_label: String,
+    field4_value: String,
     state: State<AppState>,
 ) -> Result<(), String> {
     let key = get_key(&state)?;
@@ -519,7 +522,14 @@ fn add_identity(
     }
 
     vault.identities.push(vault_core::IdentityEntry::new(
-        label, full_name, email, phone, address,
+        label,
+        full_name,
+        field2_label,
+        field2_value,
+        field3_label,
+        field3_value,
+        field4_label,
+        field4_value,
     ));
     vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
     Ok(())
@@ -530,9 +540,12 @@ fn update_identity(
     original_label: String,
     label: String,
     full_name: String,
-    email: String,
-    phone: String,
-    address: String,
+    field2_label: String,
+    field2_value: String,
+    field3_label: String,
+    field3_value: String,
+    field4_label: String,
+    field4_value: String,
     state: State<AppState>,
 ) -> Result<(), String> {
     let key = get_key(&state)?;
@@ -548,9 +561,12 @@ fn update_identity(
         Some(identity) => {
             identity.label = label;
             identity.full_name = full_name;
-            identity.email = email;
-            identity.phone = phone;
-            identity.address = address;
+            identity.field2_label = field2_label;
+            identity.field2_value = field2_value;
+            identity.field3_label = field3_label;
+            identity.field3_value = field3_value;
+            identity.field4_label = field4_label;
+            identity.field4_value = field4_value;
             identity.updated_at = vault_core::now_timestamp();
             vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
             Ok(())

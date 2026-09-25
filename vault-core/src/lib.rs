@@ -211,7 +211,11 @@ pub fn load_vault(key: &[u8; 32], path: &str) -> Vault {
         serde_json::from_str(&combined_json).expect("failed to parse vault file");
 
     let json = decrypt_password(key, &ciphertext, &nonce);
-    serde_json::from_str(&json).expect("failed to deserialize vault")
+    let mut vault: Vault = serde_json::from_str(&json).expect("failed to deserialize vault");
+    for identity in vault.identities.iter_mut() {
+        identity.migrate_legacy();
+    }
+    vault
 }
 
 pub fn generate_salt() -> [u8; 16] {
@@ -483,8 +487,24 @@ pub fn permanently_delete_card(vault: &mut Vault, nickname: &str) -> bool {
 pub struct IdentityEntry {
     pub label: String,
     pub full_name: String,
+    #[serde(default)]
+    pub field2_label: String,
+    #[serde(default)]
+    pub field2_value: String,
+    #[serde(default)]
+    pub field3_label: String,
+    #[serde(default)]
+    pub field3_value: String,
+    #[serde(default)]
+    pub field4_label: String,
+    #[serde(default)]
+    pub field4_value: String,
+    // Legacy fields: read from old vaults, never written back or sent to the UI
+    #[serde(default, skip_serializing)]
     pub email: String,
+    #[serde(default, skip_serializing)]
     pub phone: String,
+    #[serde(default, skip_serializing)]
     pub address: String,
     #[serde(default)]
     pub is_favorite: bool,
@@ -500,21 +520,46 @@ impl IdentityEntry {
     pub fn new(
         label: String,
         full_name: String,
-        email: String,
-        phone: String,
-        address: String,
+        field2_label: String,
+        field2_value: String,
+        field3_label: String,
+        field3_value: String,
+        field4_label: String,
+        field4_value: String,
     ) -> IdentityEntry {
         let now = now_timestamp();
         IdentityEntry {
             label,
             full_name,
-            email,
-            phone,
-            address,
+            field2_label,
+            field2_value,
+            field3_label,
+            field3_value,
+            field4_label,
+            field4_value,
+            email: String::new(),
+            phone: String::new(),
+            address: String::new(),
             is_favorite: false,
             is_deleted: false,
             created_at: now,
             updated_at: now,
+        }
+    }
+
+    /// Moves old email/phone/address data into the new labeled fields.
+    pub fn migrate_legacy(&mut self) {
+        if self.field2_label.is_empty() {
+            self.field2_label = "Email".to_string();
+            self.field2_value = std::mem::take(&mut self.email);
+        }
+        if self.field3_label.is_empty() {
+            self.field3_label = "Phone".to_string();
+            self.field3_value = std::mem::take(&mut self.phone);
+        }
+        if self.field4_label.is_empty() {
+            self.field4_label = "Address".to_string();
+            self.field4_value = std::mem::take(&mut self.address);
         }
     }
 }

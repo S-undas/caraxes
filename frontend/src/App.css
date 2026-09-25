@@ -1747,3 +1747,12 @@ select {
 .identity-card {
   min-height: unset;
 }
+
+.note-panel .identity-field-select {
+  width: auto;
+  margin-top: 14px;
+  margin-bottom: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}

@@ -39,10 +39,10 @@ function IdentitiesView({
         i.full_name.toLowerCase().includes(search.toLowerCase()),
     );
 
-  function handleSave(originalLabel, label, fullName, email, phone, address) {
+  function handleSave(originalLabel, label, fullName, fields) {
     if (originalLabel)
-      onUpdateIdentity(originalLabel, label, fullName, email, phone, address);
-    else onAddIdentity(label, fullName, email, phone, address);
+      onUpdateIdentity(originalLabel, label, fullName, fields);
+    else onAddIdentity(label, fullName, fields);
     setSelected(undefined);
   }
 
@@ -158,6 +158,7 @@ function IdentitiesView({
 
       {selected !== undefined && (
         <IdentityDetailPanel
+          key={selected ? selected.label : "new"}
           identity={selected}
           onClose={() => setSelected(undefined)}
           onSave={handleSave}

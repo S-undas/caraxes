@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft, Pin, Trash2 } from "lucide-react";
+import { FIELD_TYPES, getFieldType, fieldsFromIdentity } from "../utils/identityFields";
 
 function IdentityDetailPanel({
   identity,
@@ -10,10 +11,12 @@ function IdentityDetailPanel({
 }) {
   const [label, setLabel] = useState(identity ? identity.label : "");
   const [fullName, setFullName] = useState(identity ? identity.full_name : "");
-  const [email, setEmail] = useState(identity ? identity.email : "");
-  const [phone, setPhone] = useState(identity ? identity.phone : "");
-  const [address, setAddress] = useState(identity ? identity.address : "");
+  const [fields, setFields] = useState(fieldsFromIdentity(identity));
   const [error, setError] = useState("");
+
+  function updateField(index, patch) {
+    setFields((prev) => prev.map((f, i) => (i === index ? { ...f, ...patch } : f)));
+  }
 
   function handleSave() {
     if (!label.trim()) {
@@ -21,14 +24,7 @@ function IdentityDetailPanel({
       return;
     }
     setError("");
-    onSave(
-      identity ? identity.label : null,
-      label,
-      fullName,
-      email,
-      phone,
-      address,
-    );
+    onSave(identity ? identity.label : null, label, fullName, fields);
   }
 
   return (
@@ -54,26 +50,45 @@ function IdentityDetailPanel({
         onChange={(e) => setFullName(e.target.value)}
         placeholder="Enter full name"
       />
-      <label>Email</label>
-      <input
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder="Enter email address"
-      />
-      <label>Phone</label>
-      <input
-        value={phone}
-        onChange={(e) => setPhone(e.target.value)}
-        placeholder="Enter phone number"
-      />
-      <label>Address</label>
-      <textarea
-        className="note-body-input"
-        style={{ minHeight: "90px", flex: "none" }}
-        value={address}
-        onChange={(e) => setAddress(e.target.value)}
-        placeholder="Street, city, country"
-      />
+
+      {fields.map((f, i) => {
+        const type = getFieldType(f.label);
+        const usedElsewhere = fields.filter((_, j) => j !== i).map((x) => x.label);
+        return (
+          <div key={i}>
+            <select
+              className="identity-field-select"
+              value={f.label}
+              onChange={(e) => updateField(i, { label: e.target.value })}
+            >
+              {FIELD_TYPES.map((t) => (
+                <option
+                  key={t.label}
+                  value={t.label}
+                  disabled={usedElsewhere.includes(t.label)}
+                >
+                  {t.label}
+                </option>
+              ))}
+            </select>
+            {type.multiline ? (
+              <textarea
+                className="note-body-input"
+                style={{ minHeight: "90px", flex: "none" }}
+                value={f.value}
+                onChange={(e) => updateField(i, { value: e.target.value })}
+                placeholder={type.placeholder}
+              />
+            ) : (
+              <input
+                value={f.value}
+                onChange={(e) => updateField(i, { value: e.target.value })}
+                placeholder={type.placeholder}
+              />
+            )}
+          </div>
+        );
+      })}
 
       {error && (
         <p style={{ color: "var(--error)", marginTop: "8px" }}>{error}</p>
@@ -89,10 +104,7 @@ function IdentityDetailPanel({
                 onClick={() => onTogglePin(identity.label)}
                 title="Pin"
               >
-                <Pin
-                  size={15}
-                  fill={identity.is_favorite ? "currentColor" : "none"}
-                />
+                <Pin size={15} fill={identity.is_favorite ? "currentColor" : "none"} />
               </button>
               <button
                 className="icon-btn"

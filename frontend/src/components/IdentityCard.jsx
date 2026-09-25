@@ -1,4 +1,5 @@
-import { User, Mail, Phone, MapPin, Pin } from "lucide-react";
+import { User, Pin } from "lucide-react";
+import { getFieldType, fieldsFromIdentity } from "../utils/identityFields";
 
 function IdentityCard({ identity, onClick, onTogglePin, trashMode }) {
   return (
@@ -25,21 +26,15 @@ function IdentityCard({ identity, onClick, onTogglePin, trashMode }) {
           <User size={13} /> {identity.full_name}
         </p>
       )}
-      {identity.email && (
-        <p className="identity-row">
-          <Mail size={13} /> {identity.email}
-        </p>
-      )}
-      {identity.phone && (
-        <p className="identity-row">
-          <Phone size={13} /> {identity.phone}
-        </p>
-      )}
-      {identity.address && (
-        <p className="identity-row">
-          <MapPin size={13} /> {identity.address}
-        </p>
-      )}
+      {fieldsFromIdentity(identity).map((f, i) => {
+        if (!f.value) return null;
+        const Icon = getFieldType(f.label).icon;
+        return (
+          <p className="identity-row" key={i} title={f.label}>
+            <Icon size={13} /> {f.value}
+          </p>
+        );
+      })}
     </div>
   );
 }

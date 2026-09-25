@@ -380,33 +380,39 @@ function App() {
     }
   }
 
-  async function handleAddIdentity(label, fullName, email, phone, address) {
+  function identityFieldArgs(fields) {
+    return {
+      field2Label: fields[0].label,
+      field2Value: fields[0].value,
+      field3Label: fields[1].label,
+      field3Value: fields[1].value,
+      field4Label: fields[2].label,
+      field4Value: fields[2].value,
+    };
+  }
+
+  async function handleAddIdentity(label, fullName, fields) {
     setError("");
     try {
-      await invoke("add_identity", { label, fullName, email, phone, address });
+      await invoke("add_identity", {
+        label,
+        fullName,
+        ...identityFieldArgs(fields),
+      });
       await loadVaultData();
     } catch (err) {
       setError(err);
     }
   }
 
-  async function handleUpdateIdentity(
-    originalLabel,
-    label,
-    fullName,
-    email,
-    phone,
-    address,
-  ) {
+  async function handleUpdateIdentity(originalLabel, label, fullName, fields) {
     setError("");
     try {
       await invoke("update_identity", {
         originalLabel,
         label,
         fullName,
-        email,
-        phone,
-        address,
+        ...identityFieldArgs(fields),
       });
       await loadVaultData();
     } catch (err) {

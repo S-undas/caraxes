@@ -79,7 +79,6 @@ function EntryCard({ entry, onToggleFavorite, onEdit }) {
           <Pencil size={15} />
         </button>
       </div>
-      F
     </div>
   );
 }
