@@ -1,9 +1,11 @@
-import { useState, useEffect } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { Key } from "lucide-react";
-import vaultIcon from "../assets/vault-icon.png";
+import { useState } from "react";
+import { KeyRound, Sparkles } from "lucide-react";
 import PasswordGeneratorModal from "./PasswordGeneratorModal";
-import PasswordInput from "./PasswordInput";
+import Modal from "./ui/Modal";
+import Button from "./ui/Button";
+import TextField from "./ui/TextField";
+import PasswordField from "./ui/PasswordField";
+import StrengthBar from "./ui/StrengthBar";
 
 function AddPasswordModal({
   isOpen,
@@ -17,141 +19,106 @@ function AddPasswordModal({
   onAdd,
   error,
 }) {
-  const [strength, setStrength] = useState("");
   const [showGenerator, setShowGenerator] = useState(false);
   const [validationError, setValidationError] = useState("");
 
-  useEffect(() => {
-    if (newEntryPassword) {
-      invoke("password_strength_cmd", { password: newEntryPassword }).then(
-        setStrength,
-      );
-    }
-  }, [newEntryPassword]);
-
-  if (!isOpen) return null;
-
-  const strengthColor =
-    strength === "Strong"
-      ? "var(--success)"
-      : strength === "Medium"
-        ? "var(--warning)"
-        : "var(--error)";
-  const strengthPercent =
-    strength === "Strong" ? 100 : strength === "Medium" ? 60 : 25;
-
-  function handleSaveClick() {
+  function handleSave() {
     if (!newSite.trim()) {
       setValidationError("Website is required.");
       return;
     }
-
     if (!newUsername.trim()) {
       setValidationError("Username / Email is required.");
       return;
     }
-
     if (!newEntryPassword.trim()) {
       setValidationError("Password is required.");
       return;
     }
-
     setValidationError("");
     onAdd();
   }
 
+  function handleClose() {
+    setValidationError("");
+    onClose();
+  }
+
+  function handleEnter(e) {
+    if (e.key === "Enter" && e.target.tagName === "INPUT") {
+      e.preventDefault();
+      handleSave();
+    }
+  }
+
   return (
-    <div
-      className="modal-overlay"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget)
-          e.currentTarget.dataset.downOnOverlay = "true";
-      }}
-      onClick={(e) => {
-        if (
-          e.target === e.currentTarget &&
-          e.currentTarget.dataset.downOnOverlay === "true"
-        ) {
-          onClose();
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={handleClose}
+        icon={KeyRound}
+        title="Add password"
+        subtitle="Encrypted and stored only on this device."
+        suspendKeys={showGenerator}
+        footer={
+          <>
+            <Button variant="ghost" onClick={handleClose}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave}>Save password</Button>
+          </>
         }
-        e.currentTarget.dataset.downOnOverlay = "false";
-      }}
-    >
-      <div className="modal">
-        <div className="modal-header">
-          <div className="modal-title-group">
-            <img src={vaultIcon} alt="" className="modal-title-icon" />
-            <h2>Add New Password</h2>
+      >
+        <div className="cx-modal__fields" onKeyDown={handleEnter}>
+          <TextField
+            label="Website"
+            placeholder="example.com"
+            value={newSite}
+            onChange={(e) => setNewSite(e.target.value)}
+            data-autofocus
+          />
+
+          <TextField
+            label="Username or email"
+            placeholder="you@example.com"
+            value={newUsername}
+            onChange={(e) => setNewUsername(e.target.value)}
+          />
+
+          <div>
+            <PasswordField
+              label="Password"
+              placeholder="Enter or generate a password"
+              value={newEntryPassword}
+              onChange={(e) => setNewEntryPassword(e.target.value)}
+              right={
+                <button
+                  type="button"
+                  className="cx-chip"
+                  onClick={() => setShowGenerator(true)}
+                >
+                  <Sparkles size={13} />
+                  Generate
+                </button>
+              }
+            />
+            <StrengthBar password={newEntryPassword} />
           </div>
-          <button className="modal-close" onClick={onClose}>
-            ×
-          </button>
+
+          {(validationError || error) && (
+            <p className="cx-error" role="alert">
+              {validationError || error}
+            </p>
+          )}
         </div>
+      </Modal>
 
-        <label>Website</label>
-        <input
-          placeholder="example.com"
-          value={newSite}
-          onChange={(e) => setNewSite(e.target.value)}
-        />
-
-        <label>Username / Email</label>
-        <input
-          placeholder="username@example.com"
-          value={newUsername}
-          onChange={(e) => setNewUsername(e.target.value)}
-        />
-
-        <label>Password</label>
-        <PasswordInput
-          value={newEntryPassword}
-          onChange={(e) => setNewEntryPassword(e.target.value)}
-        />
-
-        {newEntryPassword && strength && (
-          <div className="strength-row">
-            <span>Strength:</span>
-            <div className="strength-bar">
-              <div
-                className="strength-fill"
-                style={{
-                  width: `${strengthPercent}%`,
-                  backgroundColor: strengthColor,
-                }}
-              />
-            </div>
-            <span style={{ color: strengthColor }}>{strength}</span>
-          </div>
-        )}
-
-        <button
-          className="generate-trigger-btn"
-          onClick={() => setShowGenerator(true)}
-        >
-          <Key size={16} />
-          Generate Password
-        </button>
-
-        {(validationError || error) && (
-          <p style={{ color: "var(--error)", marginTop: "12px" }}>
-            {validationError || error}
-          </p>
-        )}
-
-        <div className="modal-actions">
-          <button className="btn-secondary" onClick={onClose}>
-            Cancel
-          </button>
-          <button onClick={handleSaveClick}>Save Password</button>
-        </div>
-
-        <PasswordGeneratorModal
-          isOpen={showGenerator}
-          onClose={() => setShowGenerator(false)}
-          onUsePassword={(pw) => setNewEntryPassword(pw)}
-        />
-      </div>
-    </div>
+      <PasswordGeneratorModal
+        isOpen={showGenerator}
+        onClose={() => setShowGenerator(false)}
+        onUsePassword={(pw) => setNewEntryPassword(pw)}
+      />
+    </>
   );
 }
 

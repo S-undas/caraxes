@@ -1,5 +1,10 @@
-import { useState, useEffect, useRef } from "react";
-import { CreditCard, Search, Plus, Pin, Trash2, RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { CreditCard, Pin, Plus, Search, Trash2 } from "lucide-react";
+import PageHeader from "./ui/PageHeader";
+import SearchInput from "./ui/SearchInput";
+import Button from "./ui/Button";
+import SegmentedTabs from "./ui/SegmentedTabs";
+import EmptyState from "./ui/EmptyState";
 import CardTile from "./CardTile";
 import CardDetailPanel from "./CardDetailPanel";
 
@@ -15,187 +20,145 @@ function CardsView({
   const [tab, setTab] = useState("all");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(undefined);
-  const searchRef = useRef(null);
 
-  useEffect(() => {
-    function handleShortcut(e) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        searchRef.current?.focus();
-      }
-    }
-    window.addEventListener("keydown", handleShortcut);
-    return () => window.removeEventListener("keydown", handleShortcut);
-  }, []);
+  const activeCards = cards.filter((c) => !c.is_deleted);
+  const counts = {
+    all: activeCards.length,
+    pinned: activeCards.filter((c) => c.is_favorite).length,
+    trash: cards.length - activeCards.length,
+  };
 
-  let visibleCards = cards.filter((c) =>
-    tab === "trash" ? c.is_deleted : !c.is_deleted,
-  );
-  if (tab === "pinned")
-    visibleCards = visibleCards.filter((c) => c.is_favorite);
+  let visibleCards = tab === "trash" ? cards.filter((c) => c.is_deleted) : activeCards;
+  if (tab === "pinned") visibleCards = visibleCards.filter((c) => c.is_favorite);
   if (search) {
+    const query = search.toLowerCase();
     visibleCards = visibleCards.filter(
       (c) =>
-        c.nickname.toLowerCase().includes(search.toLowerCase()) ||
-        c.cardholder_name.toLowerCase().includes(search.toLowerCase()),
+        c.nickname.toLowerCase().includes(query) ||
+        c.cardholder_name.toLowerCase().includes(query),
     );
   }
 
-  function handleSave(
-    originalNickname,
-    cardNumber,
-    cardholderName,
-    expiry,
-    cvv,
-    nickname,
-    issuer,
-    theme,
-  ) {
-    if (originalNickname) {
-      onUpdateCard(
-        originalNickname,
-        cardNumber,
-        cardholderName,
-        expiry,
-        cvv,
-        nickname,
-        issuer,
-        theme,
+  const selectedCard =
+    typeof selected === "string"
+      ? cards.find((c) => c.nickname === selected)
+      : null;
+  const panelOpen = selected === null || !!selectedCard;
+
+  async function handleSave(originalNickname, ...fields) {
+    const error = originalNickname
+      ? await onUpdateCard(originalNickname, ...fields)
+      : await onAddCard(...fields);
+    if (!error) setSelected(undefined);
+    return error;
+  }
+
+  const addButton = (
+    <Button icon={Plus} collapse onClick={() => setSelected(null)}>
+      Add card
+    </Button>
+  );
+
+  let empty = null;
+  if (visibleCards.length === 0) {
+    if (search) {
+      empty = (
+        <EmptyState
+          icon={Search}
+          title={`No results for “${search}”`}
+          description="Try a different search term."
+        />
+      );
+    } else if (tab === "trash") {
+      empty = (
+        <EmptyState
+          icon={Trash2}
+          title="Trash is empty"
+          description="Deleted cards appear here."
+        />
+      );
+    } else if (tab === "pinned") {
+      empty = (
+        <EmptyState
+          icon={Pin}
+          title="No pinned cards"
+          description="Pin a card and it will show up here."
+        />
       );
     } else {
-      onAddCard(
-        cardNumber,
-        cardholderName,
-        expiry,
-        cvv,
-        nickname,
-        issuer,
-        theme,
+      empty = (
+        <EmptyState
+          icon={CreditCard}
+          title="No cards yet"
+          description="Card details are encrypted and stay on this device."
+          action={addButton}
+        />
       );
     }
-    setSelected(undefined);
   }
 
   return (
-    <div className={selected !== undefined ? "notes-layout-split" : ""}>
-      <div className="notes-main">
-        <div className="view-header">
-          <CreditCard size={22} color="var(--accent)" />
-          <div>
-            <h1>Cards</h1>
-            <p>Securely store your cards and payment details.</p>
-          </div>
-          <div className="notes-header-actions">
-            <div className="search-wrapper">
-              <Search size={16} className="search-icon" />
-              <input
-                ref={searchRef}
-                type="text"
-                placeholder="Search cards..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="search-input"
-              />
-              <span className="search-kbd">Ctrl K</span>
-            </div>
-            <button onClick={() => setSelected(null)}>
-              <Plus size={16} />
-              Add Card
-            </button>
-          </div>
-        </div>
+    <div className="cx-page">
+      <PageHeader
+        icon={CreditCard}
+        title="Cards"
+        subtitle="Securely store your cards and payment details."
+      >
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search cards…"
+        />
+        {addButton}
+      </PageHeader>
 
-        <div className="filter-tabs notes-tabs">
-          <span
-            className={tab === "all" ? "active" : ""}
-            onClick={() => setTab("all")}
-          >
-            All Cards
-          </span>
-          <span
-            className={tab === "pinned" ? "active" : ""}
-            onClick={() => setTab("pinned")}
-          >
-            Pinned
-          </span>
-          <span
-            className={tab === "trash" ? "active" : ""}
-            onClick={() => setTab("trash")}
-          >
-            Trash
-          </span>
-        </div>
-
-        {visibleCards.length === 0 && (
-          <div className="empty-state">
-            {tab === "trash" ? (
-              <Trash2 size={32} className="empty-state-icon" />
-            ) : tab === "pinned" ? (
-              <Pin size={32} className="empty-state-icon" />
-            ) : (
-              <CreditCard size={32} className="empty-state-icon" />
-            )}
-            <p className="empty-state-title">
-              {tab === "trash"
-                ? "Trash is empty"
-                : tab === "pinned"
-                  ? "No pinned cards"
-                  : "No cards yet"}
-            </p>
-            <p className="empty-state-desc">
-              {tab === "trash"
-                ? "Deleted cards appear here."
-                : tab === "pinned"
-                  ? "Pin a card to see it here."
-                  : 'Click "Add Card" to get started.'}
-            </p>
+      <div className={panelOpen ? "cx-split" : ""}>
+        <div className="cx-split__main">
+          <div className="cx-toolbar">
+            <SegmentedTabs
+              label="Filter cards"
+              value={tab}
+              onChange={setTab}
+              tabs={[
+                { id: "all", label: "All cards", count: counts.all },
+                { id: "pinned", label: "Pinned", count: counts.pinned },
+                { id: "trash", label: "Trash", count: counts.trash },
+              ]}
+            />
           </div>
-        )}
 
-        <div className="card-grid-tiles">
-          {visibleCards.map((card) =>
-            tab === "trash" ? (
-              <div key={card.nickname} className="card-tile-trash-wrapper">
-                <CardTile card={card} trashMode />
-                <div className="note-trash-actions">
-                  <button
-                    className="btn-secondary"
-                    onClick={() => onRestore(card.nickname)}
-                  >
-                    <RotateCcw size={14} />
-                    Restore
-                  </button>
-                  <button
-                    className="btn-danger"
-                    onClick={() => onPermanentDeleteRequest(card.nickname)}
-                  >
-                    <Trash2 size={14} />
-                    Delete
-                  </button>
-                </div>
-              </div>
-            ) : (
+          {empty}
+
+          <div className="cx-cards">
+            {visibleCards.map((card) => (
               <CardTile
                 key={card.nickname}
                 card={card}
-                onClick={() => setSelected(card)}
-                onTogglePin={onTogglePin}
+                inTrash={tab === "trash"}
+                onOpen={
+                  tab === "trash" ? undefined : () => setSelected(card.nickname)
+                }
+                onTogglePin={
+                  tab === "trash" ? undefined : () => onTogglePin(card.nickname)
+                }
+                onRestore={() => onRestore(card.nickname)}
+                onDeleteRequest={() => onPermanentDeleteRequest(card.nickname)}
               />
-            ),
-          )}
+            ))}
+          </div>
         </div>
-      </div>
 
-      {selected !== undefined && (
-        <CardDetailPanel
-          key={selected ? selected.nickname : "new"}
-          card={selected}
-          onClose={() => setSelected(undefined)}
-          onSave={handleSave}
-          onTogglePin={onTogglePin}
-          onDeleteRequest={onSoftDelete}
-        />
-      )}
+        {panelOpen && (
+          <CardDetailPanel
+            key={selectedCard ? selectedCard.nickname : "new"}
+            card={selectedCard}
+            onClose={() => setSelected(undefined)}
+            onSave={handleSave}
+            onTogglePin={onTogglePin}
+            onDeleteRequest={onSoftDelete}
+          />
+        )}
+      </div>
     </div>
   );
 }

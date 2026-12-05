@@ -1,85 +1,81 @@
 import { useState } from "react";
 import { Copy, Eye, EyeOff, Pencil, Check, Star } from "lucide-react";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import { getSiteIcon } from "../utils/siteIcons";
-
-const FALLBACK_COLORS = [
-  "#8B5CF6",
-  "#4CAF50",
-  "#FFB300",
-  "#2E9AFE",
-  "#F06292",
-  "#7A7D85",
-  "#E8622C",
-];
-
-function getFallbackColor(name) {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  return FALLBACK_COLORS[Math.abs(hash) % FALLBACK_COLORS.length];
-}
+import { passwordStrength } from "../utils/passwordStrength";
+import Button from "./ui/Button";
+import IconButton from "./ui/IconButton";
+import { useToast } from "./ui/toastContext";
+import SiteTile from "./SiteTile";
 
 function EntryCard({ entry, onToggleFavorite, onEdit }) {
+  const toast = useToast();
   const [revealed, setRevealed] = useState(false);
   const [copied, setCopied] = useState(false);
-  const iconSrc = getSiteIcon(entry.site);
-  const fallbackColor = getFallbackColor(entry.site);
+  const strength = passwordStrength(entry.password);
 
   async function handleCopy() {
     await writeText(entry.password);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1200);
+    toast("Password copied");
+    setTimeout(() => setCopied(false), 1400);
   }
 
   return (
-    <div className="entry-card">
-      <div className="entry-card-header">
-        <div
-          className="entry-icon-box"
-          style={!iconSrc ? { backgroundColor: fallbackColor } : {}}
-        >
-          {iconSrc ? (
-            <img src={iconSrc} alt="" />
-          ) : (
-            <span className="entry-icon-initial-color">
-              {entry.site.charAt(0).toUpperCase()}
-            </span>
-          )}
+    <article className="cx-entry">
+      <div className="cx-entry__head">
+        <SiteTile site={entry.site} />
+        <div className="cx-entry__who">
+          <p className="cx-entry__site">{entry.site}</p>
+          <p className="cx-entry__user">{entry.username}</p>
         </div>
-        <span className="entry-site">{entry.site}</span>
-        <span
-          className={`favorite-star ${entry.is_favorite ? "active" : ""}`}
+        <IconButton
+          icon={Star}
+          label={entry.is_favorite ? "Remove from favorites" : "Add to favorites"}
+          active={entry.is_favorite}
+          fillActive
+          aria-pressed={entry.is_favorite}
           onClick={() => onToggleFavorite(entry.site)}
+        />
+      </div>
+
+      <div className="cx-secret">
+        <p className={`cx-secret__pw ${revealed ? "is-shown" : ""}`}>
+          {revealed ? entry.password : "••••••••••••"}
+        </p>
+        <span
+          className={`cx-meter cx-meter--${strength.toLowerCase()}`}
+          role="img"
+          aria-label={`Password strength: ${strength}`}
+          title={strength}
         >
-          <Star size={20} fill={entry.is_favorite ? "currentColor" : "none"} />
+          <i />
+          <i />
+          <i />
         </span>
       </div>
-      <p className="entry-username">{entry.username}</p>
-      <p className="entry-password">
-        {revealed ? entry.password : "••••••••••••"}
-      </p>
-      <div className="entry-actions-icons">
-        <button className="icon-btn" onClick={handleCopy} title="Copy password">
-          {copied ? <Check size={15} /> : <Copy size={15} />}
-        </button>
-        <button
-          className="icon-btn"
+
+      <div className="cx-entry__actions">
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={copied ? Check : Copy}
+          className={copied ? "cx-btn--done" : ""}
+          onClick={handleCopy}
+        >
+          {copied ? "Copied" : "Copy"}
+        </Button>
+        <IconButton
+          icon={revealed ? EyeOff : Eye}
+          label={revealed ? "Hide password" : "Show password"}
           onClick={() => setRevealed(!revealed)}
-          title="Show password"
-        >
-          {revealed ? <EyeOff size={15} /> : <Eye size={15} />}
-        </button>
-        <button
-          className="icon-btn"
+        />
+        <IconButton
+          icon={Pencil}
+          label="Edit"
           onClick={() => onEdit(entry.site)}
-          title="Edit"
-        >
-          <Pencil size={15} />
-        </button>
+        />
       </div>
-    </div>
+    </article>
   );
 }
 

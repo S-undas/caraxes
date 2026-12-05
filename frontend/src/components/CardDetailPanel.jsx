@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { ArrowLeft, Pin, Trash2, Eye, EyeOff } from "lucide-react";
+import { useState } from "react";
+import { Pin, Trash2 } from "lucide-react";
 import {
   CARD_THEMES,
   getTheme,
@@ -7,6 +7,12 @@ import {
   detectNetwork,
   getAutoTheme,
 } from "../utils/cardHelpers";
+import SidePanel from "./ui/SidePanel";
+import Button from "./ui/Button";
+import IconButton from "./ui/IconButton";
+import TextField from "./ui/TextField";
+import PasswordField from "./ui/PasswordField";
+import CardTile from "./CardTile";
 
 function CardDetailPanel({
   card,
@@ -15,41 +21,28 @@ function CardDetailPanel({
   onTogglePin,
   onDeleteRequest,
 }) {
-  const [cardNumber, setCardNumber] = useState("");
-  const [cardholderName, setCardholderName] = useState("");
-  const [expiry, setExpiry] = useState("");
-  const [cvv, setCvv] = useState("");
-  const [nickname, setNickname] = useState("");
-  const [issuer, setIssuer] = useState("");
-  const [theme, setTheme] = useState(
-    card ? card.theme || "crimson" : "crimson",
+  const [cardNumber, setCardNumber] = useState(card ? card.card_number : "");
+  const [cardholderName, setCardholderName] = useState(
+    card ? card.cardholder_name : "",
   );
-  const [themeManuallySet, setThemeManuallySet] = useState(!!card);
+  const [expiry, setExpiry] = useState(card ? card.expiry : "");
+  const [cvv, setCvv] = useState(card ? card.cvv : "");
+  const [nickname, setNickname] = useState(card ? card.nickname : "");
+  const [issuer, setIssuer] = useState(card ? card.issuer : "");
+  const [manualTheme, setManualTheme] = useState(
+    card ? card.theme || "crimson" : null,
+  );
   const [showThemePicker, setShowThemePicker] = useState(false);
-  const [showCvv, setShowCvv] = useState(false);
   const [error, setError] = useState("");
-  const [themeMatched, setThemeMatched] = useState(false);
 
-  useEffect(() => {
-    setCardNumber(card ? card.card_number : "");
-    setCardholderName(card ? card.cardholder_name : "");
-    setExpiry(card ? card.expiry : "");
-    setCvv(card ? card.cvv : "");
-    setNickname(card ? card.nickname : "");
-    setIssuer(card ? card.issuer : "");
-    setTheme(card ? card.theme || "crimson" : "crimson");
-    setThemeManuallySet(!!card);
-    setShowThemePicker(false);
-    setError("");
-  }, [card]);
-
-  useEffect(() => {
-    if (!themeManuallySet) {
-      const { theme: autoTheme, matched } = getAutoTheme(issuer, cardNumber);
-      setTheme(autoTheme);
-      setThemeMatched(matched);
-    }
-  }, [issuer, cardNumber, themeManuallySet]);
+  const auto = getAutoTheme(issuer, cardNumber);
+  const theme = manualTheme ?? auto.theme;
+  const themeNote = manualTheme
+    ? "Custom"
+    : auto.matched
+      ? "Auto-detected"
+      : "Default";
+  const network = detectNetwork(cardNumber);
 
   function handleExpiryChange(e) {
     let v = e.target.value.replace(/\D/g, "").slice(0, 4);
@@ -57,13 +50,13 @@ function CardDetailPanel({
     setExpiry(v);
   }
 
-  function handleSave() {
+  async function handleSave() {
     if (!cardNumber.trim() || !cardholderName.trim() || !nickname.trim()) {
       setError("Card number, cardholder name, and nickname are required.");
       return;
     }
     setError("");
-    onSave(
+    const result = await onSave(
       card ? card.nickname : null,
       cardNumber,
       cardholderName,
@@ -73,161 +66,147 @@ function CardDetailPanel({
       issuer,
       theme,
     );
+    if (result) setError(result);
   }
 
   return (
-    <div className="note-panel">
-      <div className="note-panel-header">
-        <button className="icon-btn" onClick={onClose} title="Back">
-          <ArrowLeft size={16} />
-        </button>
-        <h2 className="note-panel-title">
-          {card ? card.nickname : "New Card"}
-        </h2>
-      </div>
-
-      <label>Card Number</label>
-      <input
-        value={cardNumber}
-        onChange={(e) => setCardNumber(formatCardNumber(e.target.value))}
-        placeholder="1234 5678 9012 3456"
-      />
-      {cardNumber && (
-        <p className="card-network-preview">{detectNetwork(cardNumber)}</p>
-      )}
-
-      <label>Cardholder Name</label>
-      <input
-        value={cardholderName}
-        onChange={(e) => setCardholderName(e.target.value)}
-        placeholder="Name on card"
-      />
-
-      <div className="card-expiry-row">
-        <div>
-          <label>Expiry Date</label>
-          <input
-            value={expiry}
-            onChange={handleExpiryChange}
-            placeholder="MM / YY"
-          />
-        </div>
-        <div>
-          <label>CVV</label>
-          <div className="password-field">
-            <input
-              type={showCvv ? "text" : "password"}
-              value={cvv}
-              onChange={(e) =>
-                setCvv(e.target.value.replace(/\D/g, "").slice(0, 4))
-              }
-              placeholder="123"
-            />
-            <button className="icon-btn" onClick={() => setShowCvv(!showCvv)}>
-              {showCvv ? <EyeOff size={15} /> : <Eye size={15} />}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <label>Nickname</label>
-      <input
-        value={nickname}
-        onChange={(e) => setNickname(e.target.value)}
-        placeholder="e.g., Personal Card"
-      />
-
-      <label>Issuer (optional)</label>
-      <input
-        value={issuer}
-        onChange={(e) => setIssuer(e.target.value)}
-        placeholder="e.g., HBL, Chase"
-      />
-
-      <label>Appearance</label>
-      <div className="theme-auto-row">
-        <span
-          className="theme-auto-preview"
-          style={{ background: getTheme(theme).gradient }}
-        />
-        <span className="theme-auto-label">
-          {getTheme(theme).label}{" "}
-          {themeMatched ? "(auto-detected)" : "(default)"}
-        </span>
-        <button
-          type="button"
-          className="btn-secondary theme-customize-btn"
-          onClick={() => setShowThemePicker(!showThemePicker)}
-        >
-          Customize
-        </button>
-      </div>
-
-      {showThemePicker && (
-        <div className="note-category-pills">
-          {CARD_THEMES.map((t) => (
-            <span
-              key={t.key}
-              className={`note-category-pill ${theme === t.key ? "active" : ""}`}
-              style={
-                theme === t.key
-                  ? {
-                      background: t.gradient,
-                      color: "#fff",
-                      borderColor: "transparent",
-                    }
-                  : {}
-              }
-              onClick={() => {
-                setTheme(t.key);
-                setThemeManuallySet(true);
-              }}
-            >
-              {t.label}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {error && (
-        <p style={{ color: "var(--error)", marginTop: "8px" }}>{error}</p>
-      )}
-
-      <div className="note-panel-footer">
-        <span className="note-panel-edited">
-          {card
-            ? `Edited ${new Date(card.updated_at * 1000).toLocaleString()}`
-            : ""}
-        </span>
-        <div className="note-panel-actions">
+    <SidePanel
+      title={card ? "Edit card" : "New card"}
+      onClose={onClose}
+      error={error}
+      footer={
+        <>
+          <span className="cx-panel__meta">
+            {card
+              ? `Edited ${new Date(card.updated_at * 1000).toLocaleString()}`
+              : ""}
+          </span>
           {card && (
             <>
-              <button
-                className={`icon-btn note-pin-btn ${card.is_favorite ? "active" : ""}`}
+              <IconButton
+                icon={Pin}
+                fillActive
+                active={card.is_favorite}
+                aria-pressed={card.is_favorite}
+                label={card.is_favorite ? "Unpin card" : "Pin card"}
                 onClick={() => onTogglePin(card.nickname)}
-                title="Pin"
-              >
-                <Pin
-                  size={15}
-                  fill={card.is_favorite ? "currentColor" : "none"}
-                />
-              </button>
-              <button
-                className="icon-btn"
+              />
+              <IconButton
+                icon={Trash2}
+                label="Move to Trash"
                 onClick={() => {
                   onDeleteRequest(card.nickname);
                   onClose();
                 }}
-                title="Delete"
-              >
-                <Trash2 size={15} />
-              </button>
+              />
             </>
           )}
-          <button onClick={handleSave}>Save</button>
-        </div>
+          <Button onClick={handleSave}>Save</Button>
+        </>
+      }
+    >
+      <CardTile
+        preview
+        card={{
+          card_number: cardNumber,
+          cardholder_name: cardholderName,
+          expiry,
+          nickname,
+          issuer,
+          theme,
+        }}
+      />
+
+      <TextField
+        label="Card number"
+        placeholder="1234 5678 9012 3456"
+        value={cardNumber}
+        onChange={(e) => setCardNumber(formatCardNumber(e.target.value))}
+        autoFocus={!card}
+        right={network !== "CARD" && <span className="cx-tag">{network}</span>}
+      />
+
+      <TextField
+        label="Cardholder name"
+        placeholder="Name on card"
+        value={cardholderName}
+        onChange={(e) => setCardholderName(e.target.value)}
+      />
+
+      <div className="cx-fieldrow">
+        <TextField
+          label="Expiry date"
+          placeholder="MM / YY"
+          value={expiry}
+          onChange={handleExpiryChange}
+        />
+        <PasswordField
+          label="CVV"
+          placeholder="123"
+          value={cvv}
+          onChange={(e) =>
+            setCvv(e.target.value.replace(/\D/g, "").slice(0, 4))
+          }
+        />
       </div>
-    </div>
+
+      <TextField
+        label="Nickname"
+        placeholder="e.g., Personal Card"
+        value={nickname}
+        onChange={(e) => setNickname(e.target.value)}
+      />
+
+      <TextField
+        label="Issuer (optional)"
+        placeholder="e.g., HBL, Chase"
+        value={issuer}
+        onChange={(e) => setIssuer(e.target.value)}
+      />
+
+      <div className="cx-field">
+        <label id="card-appearance-label">Appearance</label>
+        <div className="cx-appearance">
+          <span
+            className="cx-appearance__swatch"
+            style={{ background: getTheme(theme).gradient }}
+          />
+          <span className="cx-appearance__label">
+            {getTheme(theme).label}
+            <em>{themeNote}</em>
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowThemePicker((open) => !open)}
+          >
+            Customize
+          </Button>
+        </div>
+
+        {showThemePicker && (
+          <div
+            className="cx-swatches"
+            role="radiogroup"
+            aria-labelledby="card-appearance-label"
+          >
+            {CARD_THEMES.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="radio"
+                aria-checked={theme === t.key}
+                aria-label={t.label}
+                title={t.label}
+                className={`cx-swatch ${theme === t.key ? "is-on" : ""}`}
+                style={{ background: t.gradient }}
+                onClick={() => setManualTheme(t.key)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </SidePanel>
   );
 }
 

@@ -5,9 +5,11 @@ import UnlockPage from "./pages/UnlockPage";
 import MainAppPage from "./pages/MainAppPage";
 import AuthCard from "./components/AuthCard";
 import VaultCreatedPage from "./pages/VaultCreatedPage";
-import "./App.css";
+import "./styles/index.css";
+import { useToast } from "./components/ui/toastContext";
 
 function App() {
+  const toast = useToast();
   const [vaultExists, setVaultExists] = useState(null);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -30,13 +32,12 @@ function App() {
   const [confirmingDelete, setConfirmingDelete] = useState(null);
   const [confirmingPermanentDelete, setConfirmingPermanentDelete] =
     useState(null);
-  const [justLocked, setJustLocked] = useState(false);
   const [vaultJustCreated, setVaultJustCreated] = useState(false);
   const [autoLockMinutes, setAutoLockMinutes] = useState(5);
 
   useEffect(() => {
     const checkVault = invoke("vault_exists");
-    const minDelay = new Promise((resolve) => setTimeout(resolve, 3000));
+    const minDelay = new Promise((resolve) => setTimeout(resolve, 800));
 
     Promise.all([checkVault, minDelay]).then(([result]) => {
       setVaultExists(result);
@@ -108,7 +109,6 @@ function App() {
     try {
       await invoke("unlock_vault", { password });
       await loadVaultData();
-      setJustLocked(false);
     } catch (err) {
       setError(err);
     }
@@ -127,6 +127,7 @@ function App() {
       setNewEntryPassword("");
       setShowAddModal(false);
       await loadVaultData();
+      toast("Password added");
     } catch (err) {
       setError(err);
     }
@@ -146,6 +147,7 @@ function App() {
       await invoke("soft_delete_cmd", { site: confirmingDelete });
       setConfirmingDelete(null);
       await loadVaultData();
+      toast("Moved to Trash");
     } catch (err) {
       setError(err);
     }
@@ -156,6 +158,7 @@ function App() {
     try {
       await invoke("restore_cmd", { site });
       await loadVaultData();
+      toast("Password restored");
     } catch (err) {
       setError(err);
     }
@@ -173,6 +176,7 @@ function App() {
       });
       setConfirmingPermanentDelete(null);
       await loadVaultData();
+      toast("Deleted permanently");
     } catch (err) {
       setError(err);
     }
@@ -201,6 +205,7 @@ function App() {
     try {
       await invoke("add_note", { title, body, category });
       await loadVaultData();
+      toast("Note added");
     } catch (err) {
       setError(err);
     }
@@ -211,6 +216,7 @@ function App() {
     try {
       await invoke("update_note", { originalTitle, title, body, category });
       await loadVaultData();
+      toast("Note saved");
     } catch (err) {
       setError(err);
     }
@@ -239,6 +245,7 @@ function App() {
     try {
       await invoke("soft_delete_note_cmd", { title });
       await loadVaultData();
+      toast("Moved to Trash");
     } catch (err) {
       setError(err);
     }
@@ -249,6 +256,7 @@ function App() {
     try {
       await invoke("restore_note_cmd", { title });
       await loadVaultData();
+      toast("Note restored");
     } catch (err) {
       setError(err);
     }
@@ -266,6 +274,7 @@ function App() {
       });
       setConfirmingNoteDelete(null);
       await loadVaultData();
+      toast("Deleted permanently");
     } catch (err) {
       setError(err);
     }
@@ -292,8 +301,11 @@ function App() {
         theme,
       });
       await loadVaultData();
+      toast("Card added");
+      return null;
     } catch (err) {
       setError(err);
+      return err;
     }
   }
 
@@ -320,8 +332,11 @@ function App() {
         theme,
       });
       await loadVaultData();
+      toast("Card saved");
+      return null;
     } catch (err) {
       setError(err);
+      return err;
     }
   }
 
@@ -348,6 +363,7 @@ function App() {
     try {
       await invoke("soft_delete_card_cmd", { nickname });
       await loadVaultData();
+      toast("Moved to Trash");
     } catch (err) {
       setError(err);
     }
@@ -358,6 +374,7 @@ function App() {
     try {
       await invoke("restore_card_cmd", { nickname });
       await loadVaultData();
+      toast("Card restored");
     } catch (err) {
       setError(err);
     }
@@ -375,6 +392,7 @@ function App() {
       });
       setConfirmingCardDelete(null);
       await loadVaultData();
+      toast("Deleted permanently");
     } catch (err) {
       setError(err);
     }
@@ -400,8 +418,11 @@ function App() {
         ...identityFieldArgs(fields),
       });
       await loadVaultData();
+      toast("Identity added");
+      return null;
     } catch (err) {
       setError(err);
+      return err;
     }
   }
 
@@ -415,8 +436,11 @@ function App() {
         ...identityFieldArgs(fields),
       });
       await loadVaultData();
+      toast("Identity saved");
+      return null;
     } catch (err) {
       setError(err);
+      return err;
     }
   }
 
@@ -443,6 +467,7 @@ function App() {
     try {
       await invoke("soft_delete_identity_cmd", { label });
       await loadVaultData();
+      toast("Moved to Trash");
     } catch (err) {
       setError(err);
     }
@@ -453,6 +478,7 @@ function App() {
     try {
       await invoke("restore_identity_cmd", { label });
       await loadVaultData();
+      toast("Identity restored");
     } catch (err) {
       setError(err);
     }
@@ -470,6 +496,7 @@ function App() {
       });
       setConfirmingIdentityDelete(null);
       await loadVaultData();
+      toast("Deleted permanently");
     } catch (err) {
       setError(err);
     }
@@ -481,14 +508,13 @@ function App() {
     setStats(null);
     setPassword("");
     setActiveView("vault");
-    setJustLocked(true);
     setError("");
   }
 
   if (vaultExists === null) {
     return (
-      <AuthCard title="Checking for existing vault..." subtitle="SECURE VAULT">
-        <div className="spinner"></div>
+      <AuthCard title="Checking for existing vault…">
+        <div className="cx-spinner" role="status" aria-label="Loading" />
       </AuthCard>
     );
   }
@@ -585,7 +611,6 @@ function App() {
       setPassword={setPassword}
       onUnlock={handleUnlock}
       error={error}
-      hideForgotPassword={justLocked}
     />
   );
 }

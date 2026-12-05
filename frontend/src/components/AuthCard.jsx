@@ -1,15 +1,15 @@
-import logo from "../assets/logo.png";
+import logo from "../assets/brand-logo.png";
 
-function AuthCard({ title, subtitle, children }) {
+function AuthCard({ title, children }) {
   return (
-    <div className="auth-screen">
-      <div className="auth-card">
-        <img src={logo} alt="Caraxes" className="auth-logo-img" />
-        <h1 className="auth-title">CARAXES</h1>
-        {subtitle && <p className="auth-subtitle">{subtitle}</p>}
-        <h2 className="auth-heading">{title}</h2>
+    <div className="cx-auth">
+      <main className="cx-authcard">
+        <img src={logo} alt="Caraxes" className="cx-authcard__logo" />
+        <div className="cx-authcard__word">CARAXES</div>
+        <div className="cx-authcard__tag">SECURE VAULT</div>
+        <h1 className="cx-authcard__title">{title}</h1>
         {children}
-      </div>
+      </main>
     </div>
   );
 }

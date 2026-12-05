@@ -1,0 +1,41 @@
+/* ==== THEME VARIABLES ==== */
+:root {
+  color-scheme: dark;
+  --font: "Inter Variable", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-serif: Georgia, "Times New Roman", serif;
+  --font-mono: "Cascadia Code", Consolas, monospace;
+
+  --surface-0: #08080a;
+  --surface-1: #0d0d10;
+  --surface-2: #131317;
+  --surface-3: #1a1a1f;
+  --surface-4: #232329;
+
+  --line: rgba(255, 238, 230, 0.07);
+  --line-2: rgba(255, 238, 230, 0.12);
+
+  --ember-700: #5f1319;
+  --ember-600: #7d1c12;
+  --ember-500: #972314;
+  --ember-400: #c23a22;
+  --ember-300: #e8603f;
+
+  --gold-300: #e6c999;
+  --gold-400: #d4af7a;
+  --gold-600: #a8823e;
+
+  --text-1: #f4f1ed;
+  --text-2: #b8b4ae;
+  --text-3: #827e78;
+
+  --ok: #62b884;
+  --warn: #e3ab3d;
+  --bad: #f0584a;
+
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+
+  --ring: 0 0 0 3px rgba(194, 58, 34, 0.32);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}

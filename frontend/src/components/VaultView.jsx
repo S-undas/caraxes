@@ -1,6 +1,10 @@
 import { useState } from "react";
-import { Lock } from "lucide-react";
-import TopBar from "./TopBar";
+import { Shield, Lock, Star, Search, Plus } from "lucide-react";
+import PageHeader from "./ui/PageHeader";
+import SearchInput from "./ui/SearchInput";
+import Button from "./ui/Button";
+import SegmentedTabs from "./ui/SegmentedTabs";
+import EmptyState from "./ui/EmptyState";
 import AddPasswordModal from "./AddPasswordModal";
 import StatCards from "./StatCards";
 import EntryCard from "./EntryCard";
@@ -21,64 +25,85 @@ function VaultView({
   onAdd,
   onUpdate,
   onToggleFavorite,
-  simplified,
   error,
 }) {
   const [filterTab, setFilterTab] = useState("all");
 
-  const filteredEntries = entries
-    .filter((entry) => !entry.is_deleted)
-    .filter((entry) => simplified || filterTab === "all" || entry.is_favorite)
+  const activeEntries = entries.filter((entry) => !entry.is_deleted);
+  const favoriteCount = activeEntries.filter((e) => e.is_favorite).length;
+
+  const filteredEntries = activeEntries
+    .filter((entry) => filterTab === "all" || entry.is_favorite)
     .filter((entry) => entry.site.toLowerCase().includes(search.toLowerCase()));
 
+  const addButton = (
+    <Button icon={Plus} collapse onClick={() => setShowAddModal(true)}>
+      Add password
+    </Button>
+  );
+
+  let empty = null;
+  if (filteredEntries.length === 0) {
+    if (search) {
+      empty = (
+        <EmptyState
+          icon={Search}
+          title={`No results for “${search}”`}
+          description="Try a different search term."
+        />
+      );
+    } else if (filterTab === "favorites") {
+      empty = (
+        <EmptyState
+          icon={Star}
+          title="No favorites yet"
+          description="Star a password and it will show up here."
+        />
+      );
+    } else {
+      empty = (
+        <EmptyState
+          icon={Lock}
+          title="No passwords yet"
+          description="Everything you save is encrypted and stays on this device."
+          action={addButton}
+        />
+      );
+    }
+  }
+
   return (
-    <div>
-      <TopBar
-        search={search}
-        setSearch={setSearch}
-        onAddClick={() => setShowAddModal(true)}
-      />
+    <div className="cx-page">
+      <PageHeader
+        icon={Shield}
+        title="Vault"
+        subtitle="All your secrets, secured on your device."
+      >
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search passwords…"
+        />
+        {addButton}
+      </PageHeader>
 
-      {!simplified && <StatCards stats={stats} />}
+      <StatCards stats={stats} />
 
-      {!simplified && (
-        <div className="filter-tabs">
-          <span
-            className={filterTab === "all" ? "active" : ""}
-            onClick={() => setFilterTab("all")}
-          >
-            All
-          </span>
-          <span
-            className={filterTab === "favorites" ? "active" : ""}
-            onClick={() => setFilterTab("favorites")}
-          >
-            Favorites
-          </span>
-        </div>
-      )}
+      <div className="cx-toolbar">
+        <SegmentedTabs
+          label="Filter passwords"
+          value={filterTab}
+          onChange={setFilterTab}
+          tabs={[
+            { id: "all", label: "All", count: activeEntries.length },
+            { id: "favorites", label: "Favorites", count: favoriteCount },
+          ]}
+        />
+      </div>
 
-      {filteredEntries.length === 0 && (
-        <div className="empty-state">
-          <Lock size={32} className="empty-state-icon" />
-          <p className="empty-state-title">
-            {search
-              ? `No results for "${search}"`
-              : filterTab === "favorites"
-                ? "No favorites yet"
-                : "No passwords yet"}
-          </p>
-          <p className="empty-state-desc">
-            {search
-              ? "Try a different search term."
-              : filterTab === "favorites"
-                ? "Star an entry to see it here."
-                : 'Click "+ Add New" to get started.'}
-          </p>
-        </div>
-      )}
+      {empty}
 
-      <div className="card-grid">
+      <div className="cx-grid">
         {filteredEntries.map((entry) => (
           <EntryCard
             key={entry.site}

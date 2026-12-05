@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import vaultIcon from "../assets/vault-icon.png";
-import PasswordInput from "./PasswordInput";
+import { KeyRound } from "lucide-react";
+import Modal from "./ui/Modal";
+import Button from "./ui/Button";
+import PasswordField from "./ui/PasswordField";
+import PasswordChecklist from "./ui/PasswordChecklist";
+import { getPasswordChecks } from "../utils/passwordRules";
 
 function ChangePasswordModal({ isOpen, onClose, onChanged }) {
   const [oldPassword, setOldPassword] = useState("");
@@ -9,24 +13,18 @@ function ChangePasswordModal({ isOpen, onClose, onChanged }) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
 
-  if (!isOpen) return null;
-
-  const hasMinLength = newPassword.length >= 8;
-  const hasNumberAndSymbol =
-    /[0-9]/.test(newPassword) && /[^a-zA-Z0-9]/.test(newPassword);
-  const passwordsMatch =
-    newPassword.length > 0 && newPassword === confirmPassword;
+  const checks = getPasswordChecks(newPassword, confirmPassword);
 
   async function handleSaveClick() {
     if (!oldPassword.trim()) {
       setError("Current password is required.");
       return;
     }
-    if (!hasMinLength || !hasNumberAndSymbol) {
+    if (!checks.hasMinLength || !checks.hasNumberAndSymbol) {
       setError("New password must meet all requirements.");
       return;
     }
-    if (!passwordsMatch) {
+    if (!checks.passwordsMatch) {
       setError("New passwords do not match.");
       return;
     }
@@ -52,76 +50,51 @@ function ChangePasswordModal({ isOpen, onClose, onChanged }) {
   }
 
   return (
-    <div
-      className="modal-overlay"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget)
-          e.currentTarget.dataset.downOnOverlay = "true";
-      }}
-      onClick={(e) => {
-        if (
-          e.target === e.currentTarget &&
-          e.currentTarget.dataset.downOnOverlay === "true"
-        ) {
-          handleClose();
-        }
-        e.currentTarget.dataset.downOnOverlay = "false";
-      }}
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      icon={KeyRound}
+      title="Change master password"
+      subtitle="Your vault is re-encrypted with the new password."
+      footer={
+        <>
+          <Button variant="ghost" onClick={handleClose}>
+            Cancel
+          </Button>
+          <Button onClick={handleSaveClick}>Change password</Button>
+        </>
+      }
     >
-      <div className="modal">
-        <div className="modal-header">
-          <div className="modal-title-group">
-            <img src={vaultIcon} alt="" className="modal-title-icon" />
-            <h2>Change Master Password</h2>
-          </div>
-          <button className="modal-close" onClick={handleClose}>
-            ×
-          </button>
-        </div>
-
-        <label>Current Password</label>
-        <PasswordInput
+      <div className="cx-modal__fields">
+        <PasswordField
+          label="Current password"
           value={oldPassword}
           onChange={(e) => setOldPassword(e.target.value)}
+          data-autofocus
         />
 
-        <label>New Password</label>
-        <PasswordInput
+        <PasswordField
+          label="New password"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
         />
 
-        <label>Confirm New Password</label>
-        <PasswordInput
+        <PasswordField
+          label="Confirm new password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
-          onEnter={handleSaveClick}
+          onKeyDown={(e) => e.key === "Enter" && handleSaveClick()}
         />
 
-        <ul className="validation-list">
-          <li className={hasMinLength ? "valid" : ""}>
-            {hasMinLength ? "✓" : "○"} At least 8 characters
-          </li>
-          <li className={hasNumberAndSymbol ? "valid" : ""}>
-            {hasNumberAndSymbol ? "✓" : "○"} Include numbers and symbols
-          </li>
-          <li className={passwordsMatch ? "valid" : ""}>
-            {passwordsMatch ? "✓" : "○"} Passwords match
-          </li>
-        </ul>
+        <PasswordChecklist checks={checks} />
 
         {error && (
-          <p style={{ color: "var(--error)", marginTop: "12px" }}>{error}</p>
+          <p className="cx-error" role="alert">
+            {error}
+          </p>
         )}
-
-        <div className="modal-actions">
-          <button className="btn-secondary" onClick={handleClose}>
-            Cancel
-          </button>
-          <button onClick={handleSaveClick}>Change Password</button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

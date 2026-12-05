@@ -1,6 +1,10 @@
-import { useState, useEffect } from "react";
-import { ArrowLeft, Pin, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Pin, Trash2 } from "lucide-react";
 import { NOTE_CATEGORIES } from "../utils/noteCategories";
+import SidePanel from "./ui/SidePanel";
+import Button from "./ui/Button";
+import IconButton from "./ui/IconButton";
+import TextField from "./ui/TextField";
 
 function NoteDetailPanel({
   note,
@@ -9,17 +13,12 @@ function NoteDetailPanel({
   onTogglePin,
   onDeleteRequest,
 }) {
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [category, setCategory] = useState("personal");
+  const [title, setTitle] = useState(note ? note.title : "");
+  const [body, setBody] = useState(note ? note.body : "");
+  const [category, setCategory] = useState(
+    note ? note.category || "personal" : "personal",
+  );
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    setTitle(note ? note.title : "");
-    setBody(note ? note.body : "");
-    setCategory(note ? note.category || "personal" : "personal");
-    setError("");
-  }, [note]);
 
   function handleSave() {
     if (!title.trim()) {
@@ -31,89 +30,84 @@ function NoteDetailPanel({
   }
 
   return (
-    <div className="note-panel">
-      <div className="note-panel-header">
-        <button className="icon-btn" onClick={onClose} title="Back">
-          <ArrowLeft size={16} />
-        </button>
-        <h2 className="note-panel-title">{note ? note.title : "New Note"}</h2>
-      </div>
-
-      <input
-        className="note-title-input"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder="Note title"
-      />
-
-      <div className="note-category-pills">
-        {NOTE_CATEGORIES.map((c) => (
-          <span
-            key={c.key}
-            className={`note-category-pill ${category === c.key ? "active" : ""}`}
-            style={
-              category === c.key
-                ? {
-                    backgroundColor: c.color + "2a",
-                    color: c.color,
-                    borderColor: c.color,
-                  }
-                : {}
-            }
-            onClick={() => setCategory(c.key)}
-          >
-            {c.label}
+    <SidePanel
+      title={note ? "Edit note" : "New note"}
+      onClose={onClose}
+      error={error}
+      footer={
+        <>
+          <span className="cx-panel__meta">
+            {note
+              ? `Edited ${new Date(note.updated_at * 1000).toLocaleString()}`
+              : ""}
           </span>
-        ))}
-      </div>
-
-      <textarea
-        className="note-body-input"
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        placeholder="Write your note..."
-        rows={12}
-      />
-
-      {error && (
-        <p style={{ color: "var(--error)", marginTop: "8px" }}>{error}</p>
-      )}
-
-      <div className="note-panel-footer">
-        <span className="note-panel-edited">
-          {note
-            ? `Edited ${new Date(note.updated_at * 1000).toLocaleString()}`
-            : ""}
-        </span>
-        <div className="note-panel-actions">
           {note && (
             <>
-              <button
-                className={`icon-btn note-pin-btn ${note.is_favorite ? "active" : ""}`}
+              <IconButton
+                icon={Pin}
+                fillActive
+                active={note.is_favorite}
+                aria-pressed={note.is_favorite}
+                label={note.is_favorite ? "Unpin note" : "Pin note"}
                 onClick={() => onTogglePin(note.title)}
-                title="Pin"
-              >
-                <Pin
-                  size={15}
-                  fill={note.is_favorite ? "currentColor" : "none"}
-                />
-              </button>
-              <button
-                className="icon-btn"
+              />
+              <IconButton
+                icon={Trash2}
+                label="Move to Trash"
                 onClick={() => {
                   onDeleteRequest(note.title);
                   onClose();
                 }}
-                title="Delete"
-              >
-                <Trash2 size={15} />
-              </button>
+              />
             </>
           )}
-          <button onClick={handleSave}>Save</button>
+          <Button onClick={handleSave}>Save</Button>
+        </>
+      }
+    >
+      <TextField
+        label="Title"
+        placeholder="Note title"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        autoFocus={!note}
+      />
+
+      <div className="cx-field">
+        <label id="note-category-label">Category</label>
+        <div
+          className="cx-pills"
+          role="radiogroup"
+          aria-labelledby="note-category-label"
+        >
+          {NOTE_CATEGORIES.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              role="radio"
+              aria-checked={category === c.key}
+              className={`cx-pill ${category === c.key ? "is-on" : ""}`}
+              style={{ "--cat": c.color }}
+              onClick={() => setCategory(c.key)}
+            >
+              <i />
+              {c.label}
+            </button>
+          ))}
         </div>
       </div>
-    </div>
+
+      <div className="cx-field cx-field--grow">
+        <label htmlFor="note-body">Note</label>
+        <textarea
+          id="note-body"
+          className="cx-textarea"
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder="Write your note…"
+        />
+      </div>
+    </SidePanel>
   );
 }
 

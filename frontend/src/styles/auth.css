@@ -1,0 +1,129 @@
+/* ==== AUTH SCREENS ==== */
+.cx-auth {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 480px at 50% -10%, rgba(151, 35, 20, 0.22), transparent 70%),
+    radial-gradient(700px 360px at 100% 100%, rgba(212, 175, 122, 0.05), transparent 70%),
+    var(--surface-0);
+}
+.cx-auth::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 340px;
+  pointer-events: none;
+  opacity: 0.7;
+  background-image:
+    radial-gradient(circle at 100% 150%, transparent 24%, rgba(255, 238, 230, 0.035) 25%, rgba(255, 238, 230, 0.035) 28%, transparent 29%),
+    radial-gradient(circle at 0 150%, transparent 24%, rgba(255, 238, 230, 0.035) 25%, rgba(255, 238, 230, 0.035) 28%, transparent 29%),
+    radial-gradient(circle at 50% 100%, transparent 24%, rgba(255, 238, 230, 0.035) 25%, rgba(255, 238, 230, 0.035) 28%, transparent 29%);
+  background-size: 36px 18px;
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent);
+  mask-image: linear-gradient(180deg, #000, transparent);
+}
+.cx-authcard {
+  position: relative;
+  width: 440px;
+  max-width: 100%;
+  padding: 30px 36px 32px;
+  text-align: center;
+  background: linear-gradient(180deg, var(--surface-3), var(--surface-2));
+  border: 1px solid var(--line-2);
+  border-radius: 20px;
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.6),
+    0 0 80px rgba(151, 35, 20, 0.14);
+  animation: cx-rise 0.3s var(--ease);
+}
+.cx-authcard__logo {
+  display: block;
+  width: 200px;
+  height: auto;
+  margin: 0 auto 6px;
+  filter: drop-shadow(0 0 24px rgba(194, 58, 34, 0.4));
+}
+.cx-authcard__word {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  background: linear-gradient(180deg, var(--gold-300), var(--gold-600));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.cx-authcard__tag {
+  margin-top: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: var(--ember-400);
+}
+.cx-authcard__title {
+  margin: 24px 0 20px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+.cx-authcard__body {
+  display: grid;
+  gap: 14px;
+  text-align: left;
+}
+.cx-authcard__body--center {
+  justify-items: center;
+  text-align: center;
+}
+.cx-authcard__body--center .cx-btn--block {
+  width: 100%;
+}
+.cx-authcard__text {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.cx-authcard__note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+  color: var(--text-3);
+}
+.cx-authcard__note svg {
+  flex-shrink: 0;
+}
+.cx-authcard__success {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid rgba(98, 184, 132, 0.4);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(98, 184, 132, 0.2), rgba(98, 184, 132, 0.05));
+  color: var(--ok);
+  box-shadow: 0 0 36px rgba(98, 184, 132, 0.22);
+}
+.cx-spinner {
+  width: 26px;
+  height: 26px;
+  margin: 4px auto 6px;
+  border: 3px solid var(--surface-4);
+  border-top-color: var(--ember-300);
+  border-radius: 50%;
+  animation: cx-spin 0.8s linear infinite;
+}
+@keyframes cx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,6 +1,15 @@
 import { useState } from "react";
-import { ArrowLeft, Pin, Trash2 } from "lucide-react";
-import { FIELD_TYPES, getFieldType, fieldsFromIdentity } from "../utils/identityFields";
+import { Pin, Trash2 } from "lucide-react";
+import {
+  FIELD_TYPES,
+  getFieldType,
+  fieldsFromIdentity,
+} from "../utils/identityFields";
+import SidePanel from "./ui/SidePanel";
+import Button from "./ui/Button";
+import IconButton from "./ui/IconButton";
+import TextField from "./ui/TextField";
+import Select from "./ui/Select";
 
 function IdentityDetailPanel({
   identity,
@@ -15,113 +24,118 @@ function IdentityDetailPanel({
   const [error, setError] = useState("");
 
   function updateField(index, patch) {
-    setFields((prev) => prev.map((f, i) => (i === index ? { ...f, ...patch } : f)));
+    setFields((prev) =>
+      prev.map((f, i) => (i === index ? { ...f, ...patch } : f)),
+    );
   }
 
-  function handleSave() {
+  async function handleSave() {
     if (!label.trim()) {
       setError("Identity name is required.");
       return;
     }
     setError("");
-    onSave(identity ? identity.label : null, label, fullName, fields);
+    const result = await onSave(
+      identity ? identity.label : null,
+      label,
+      fullName,
+      fields,
+    );
+    if (result) setError(result);
   }
 
   return (
-    <div className="note-panel">
-      <div className="note-panel-header">
-        <button className="icon-btn" onClick={onClose} title="Back">
-          <ArrowLeft size={16} />
-        </button>
-        <h2 className="note-panel-title">
-          {identity ? identity.label : "New Identity"}
-        </h2>
-      </div>
-
-      <label>Identity Name</label>
-      <input
-        value={label}
-        onChange={(e) => setLabel(e.target.value)}
-        placeholder="e.g., Personal, Work, Travel"
-      />
-      <label>Full Name</label>
-      <input
-        value={fullName}
-        onChange={(e) => setFullName(e.target.value)}
-        placeholder="Enter full name"
-      />
-
-      {fields.map((f, i) => {
-        const type = getFieldType(f.label);
-        const usedElsewhere = fields.filter((_, j) => j !== i).map((x) => x.label);
-        return (
-          <div key={i}>
-            <select
-              className="identity-field-select"
-              value={f.label}
-              onChange={(e) => updateField(i, { label: e.target.value })}
-            >
-              {FIELD_TYPES.map((t) => (
-                <option
-                  key={t.label}
-                  value={t.label}
-                  disabled={usedElsewhere.includes(t.label)}
-                >
-                  {t.label}
-                </option>
-              ))}
-            </select>
-            {type.multiline ? (
-              <textarea
-                className="note-body-input"
-                style={{ minHeight: "90px", flex: "none" }}
-                value={f.value}
-                onChange={(e) => updateField(i, { value: e.target.value })}
-                placeholder={type.placeholder}
-              />
-            ) : (
-              <input
-                value={f.value}
-                onChange={(e) => updateField(i, { value: e.target.value })}
-                placeholder={type.placeholder}
-              />
-            )}
-          </div>
-        );
-      })}
-
-      {error && (
-        <p style={{ color: "var(--error)", marginTop: "8px" }}>{error}</p>
-      )}
-
-      <div className="note-panel-footer">
-        <span></span>
-        <div className="note-panel-actions">
+    <SidePanel
+      title={identity ? "Edit identity" : "New identity"}
+      onClose={onClose}
+      error={error}
+      footer={
+        <>
+          <span className="cx-panel__meta">
+            {identity
+              ? `Edited ${new Date(identity.updated_at * 1000).toLocaleString()}`
+              : ""}
+          </span>
           {identity && (
             <>
-              <button
-                className={`icon-btn note-pin-btn ${identity.is_favorite ? "active" : ""}`}
+              <IconButton
+                icon={Pin}
+                fillActive
+                active={identity.is_favorite}
+                aria-pressed={identity.is_favorite}
+                label={identity.is_favorite ? "Unpin identity" : "Pin identity"}
                 onClick={() => onTogglePin(identity.label)}
-                title="Pin"
-              >
-                <Pin size={15} fill={identity.is_favorite ? "currentColor" : "none"} />
-              </button>
-              <button
-                className="icon-btn"
+              />
+              <IconButton
+                icon={Trash2}
+                label="Move to Trash"
                 onClick={() => {
                   onDeleteRequest(identity.label);
                   onClose();
                 }}
-                title="Delete"
-              >
-                <Trash2 size={15} />
-              </button>
+              />
             </>
           )}
-          <button onClick={handleSave}>Save</button>
-        </div>
-      </div>
-    </div>
+          <Button onClick={handleSave}>Save</Button>
+        </>
+      }
+    >
+      <TextField
+        label="Identity name"
+        placeholder="e.g., Personal, Work, Travel"
+        value={label}
+        onChange={(e) => setLabel(e.target.value)}
+        autoFocus={!identity}
+      />
+
+      <TextField
+        label="Full name"
+        placeholder="Enter full name"
+        value={fullName}
+        onChange={(e) => setFullName(e.target.value)}
+      />
+
+      {fields.map((field, i) => {
+        const type = getFieldType(field.label);
+        const usedElsewhere = fields
+          .filter((_, j) => j !== i)
+          .map((x) => x.label);
+        return (
+          <div key={i} className="cx-field">
+            <Select
+              variant="label"
+              label={`Field ${i + 1} type`}
+              value={field.label}
+              onChange={(value) => updateField(i, { label: value })}
+              options={FIELD_TYPES.map((t) => ({
+                value: t.label,
+                label: t.label,
+                disabled: usedElsewhere.includes(t.label),
+              }))}
+            />
+            {type.multiline ? (
+              <textarea
+                className="cx-textarea cx-textarea--short"
+                aria-label={field.label}
+                value={field.value}
+                onChange={(e) => updateField(i, { value: e.target.value })}
+                placeholder={type.placeholder}
+              />
+            ) : (
+              <div className="cx-input">
+                <input
+                  aria-label={field.label}
+                  value={field.value}
+                  onChange={(e) => updateField(i, { value: e.target.value })}
+                  placeholder={type.placeholder}
+                />
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </SidePanel>
   );
 }
+
 export default IdentityDetailPanel;

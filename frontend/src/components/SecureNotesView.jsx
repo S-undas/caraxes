@@ -1,7 +1,18 @@
-import { useState, useEffect, useRef } from "react";
-import { FileText, Search, Plus, Pin, Trash2, RotateCcw } from "lucide-react";
-import { getCategory } from "../utils/noteCategories";
+import { useState } from "react";
+import { FileText, Pin, Plus, Search, Trash2 } from "lucide-react";
+import PageHeader from "./ui/PageHeader";
+import SearchInput from "./ui/SearchInput";
+import Button from "./ui/Button";
+import SegmentedTabs from "./ui/SegmentedTabs";
+import Select from "./ui/Select";
+import EmptyState from "./ui/EmptyState";
+import NoteCard from "./NoteCard";
 import NoteDetailPanel from "./NoteDetailPanel";
+
+const SORT_OPTIONS = [
+  { value: "updated", label: "Recently updated" },
+  { value: "title", label: "Title A–Z" },
+];
 
 function SecureNotesView({
   notes,
@@ -15,30 +26,23 @@ function SecureNotesView({
   const [tab, setTab] = useState("all");
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("updated");
-  const [selected, setSelected] = useState(undefined); // undefined = closed, null = new, note = editing
-  const searchRef = useRef(null);
+  const [selected, setSelected] = useState(undefined);
 
-  useEffect(() => {
-    function handleShortcut(e) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        searchRef.current?.focus();
-      }
-    }
-    window.addEventListener("keydown", handleShortcut);
-    return () => window.removeEventListener("keydown", handleShortcut);
-  }, []);
+  const activeNotes = notes.filter((n) => !n.is_deleted);
+  const counts = {
+    all: activeNotes.length,
+    pinned: activeNotes.filter((n) => n.is_favorite).length,
+    trash: notes.length - activeNotes.length,
+  };
 
-  let visibleNotes = notes.filter((n) =>
-    tab === "trash" ? n.is_deleted : !n.is_deleted,
-  );
-  if (tab === "pinned")
-    visibleNotes = visibleNotes.filter((n) => n.is_favorite);
+  let visibleNotes = tab === "trash" ? notes.filter((n) => n.is_deleted) : activeNotes;
+  if (tab === "pinned") visibleNotes = visibleNotes.filter((n) => n.is_favorite);
   if (search) {
+    const query = search.toLowerCase();
     visibleNotes = visibleNotes.filter(
       (n) =>
-        n.title.toLowerCase().includes(search.toLowerCase()) ||
-        n.body.toLowerCase().includes(search.toLowerCase()),
+        n.title.toLowerCase().includes(query) ||
+        n.body.toLowerCase().includes(query),
     );
   }
   visibleNotes = [...visibleNotes].sort((a, b) =>
@@ -46,6 +50,12 @@ function SecureNotesView({
       ? a.title.localeCompare(b.title)
       : b.updated_at - a.updated_at,
   );
+
+  const selectedNote =
+    typeof selected === "string"
+      ? notes.find((n) => n.title === selected)
+      : null;
+  const panelOpen = selected === null || !!selectedNote;
 
   function handleSave(originalTitle, title, body, category) {
     if (originalTitle) {
@@ -56,173 +66,127 @@ function SecureNotesView({
     setSelected(undefined);
   }
 
+  const newNoteButton = (
+    <Button icon={Plus} collapse onClick={() => setSelected(null)}>
+      New note
+    </Button>
+  );
+
+  let empty = null;
+  if (visibleNotes.length === 0) {
+    if (search) {
+      empty = (
+        <EmptyState
+          icon={Search}
+          title={`No results for “${search}”`}
+          description="Try a different search term."
+        />
+      );
+    } else if (tab === "trash") {
+      empty = (
+        <EmptyState
+          icon={Trash2}
+          title="Trash is empty"
+          description="Deleted notes appear here."
+        />
+      );
+    } else if (tab === "pinned") {
+      empty = (
+        <EmptyState
+          icon={Pin}
+          title="No pinned notes"
+          description="Pin a note and it will show up here."
+        />
+      );
+    } else {
+      empty = (
+        <EmptyState
+          icon={FileText}
+          title="No notes yet"
+          description="Everything you write is encrypted and stays on this device."
+          action={newNoteButton}
+        />
+      );
+    }
+  }
+
   return (
-    <div className={selected !== undefined ? "notes-layout-split" : ""}>
-      <div className="notes-main">
-        <div className="view-header">
-          <FileText size={22} color="var(--accent)" />
-          <div>
-            <h1>Secure Notes</h1>
-            <p>Encrypted notes, only visible to you.</p>
-          </div>
-          <div className="notes-header-actions">
-            <div className="search-wrapper">
-              <Search size={16} className="search-icon" />
-              <input
-                ref={searchRef}
-                type="text"
-                placeholder="Search notes..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="search-input"
+    <div className="cx-page">
+      <PageHeader
+        icon={FileText}
+        title="Secure Notes"
+        subtitle="Encrypted notes, only visible to you."
+      >
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search notes…"
+        />
+        {newNoteButton}
+      </PageHeader>
+
+      <div className={panelOpen ? "cx-split" : ""}>
+        <div className="cx-split__main">
+          <div className="cx-toolbar">
+            <SegmentedTabs
+              label="Filter notes"
+              value={tab}
+              onChange={setTab}
+              tabs={[
+                { id: "all", label: "All notes", count: counts.all },
+                { id: "pinned", label: "Pinned", count: counts.pinned },
+                { id: "trash", label: "Trash", count: counts.trash },
+              ]}
+            />
+            <div className="cx-toolbar__end">
+              <Select
+                label="Sort notes"
+                value={sortBy}
+                onChange={setSortBy}
+                options={SORT_OPTIONS}
               />
-              <span className="search-kbd">Ctrl K</span>
             </div>
-            {selected === undefined && (
-              <button onClick={() => setSelected(null)}>
-                <Plus size={16} />
-                New Note
+          </div>
+
+          {empty}
+
+          <div className="cx-notes">
+            {visibleNotes.map((note) => (
+              <NoteCard
+                key={note.title}
+                note={note}
+                inTrash={tab === "trash"}
+                onOpen={() => setSelected(note.title)}
+                onTogglePin={() => onTogglePin(note.title)}
+                onRestore={() => onRestore(note.title)}
+                onDeleteRequest={() => onPermanentDeleteRequest(note.title)}
+              />
+            ))}
+
+            {tab === "all" && !search && visibleNotes.length > 0 && (
+              <button
+                type="button"
+                className="cx-note cx-note--new"
+                onClick={() => setSelected(null)}
+              >
+                <Plus size={26} />
+                New note
               </button>
             )}
           </div>
         </div>
 
-        <div className="filter-tabs notes-tabs">
-          <span
-            className={tab === "all" ? "active" : ""}
-            onClick={() => setTab("all")}
-          >
-            All Notes
-          </span>
-          <span
-            className={tab === "pinned" ? "active" : ""}
-            onClick={() => setTab("pinned")}
-          >
-            Pinned
-          </span>
-          <span
-            className={tab === "trash" ? "active" : ""}
-            onClick={() => setTab("trash")}
-          >
-            Trash
-          </span>
-          <select
-            className="notes-sort-select"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-          >
-            <option value="updated">Sort: Updated</option>
-            <option value="title">Sort: Title</option>
-          </select>
-        </div>
-
-        {visibleNotes.length === 0 && (
-          <div className="empty-state">
-            {tab === "trash" ? (
-              <Trash2 size={32} className="empty-state-icon" />
-            ) : tab === "pinned" ? (
-              <Pin size={32} className="empty-state-icon" />
-            ) : (
-              <FileText size={32} className="empty-state-icon" />
-            )}
-            <p className="empty-state-title">
-              {tab === "trash"
-                ? "Trash is empty"
-                : tab === "pinned"
-                  ? "No pinned notes"
-                  : "No notes yet"}
-            </p>
-            <p className="empty-state-desc">
-              {tab === "trash"
-                ? "Deleted notes appear here."
-                : tab === "pinned"
-                  ? "Pin a note to see it here."
-                  : 'Click "New Note" to get started.'}
-            </p>
-          </div>
+        {panelOpen && (
+          <NoteDetailPanel
+            key={selectedNote ? selectedNote.title : "new"}
+            note={selectedNote}
+            onClose={() => setSelected(undefined)}
+            onSave={handleSave}
+            onTogglePin={onTogglePin}
+            onDeleteRequest={onSoftDelete}
+          />
         )}
-
-        <div className="note-grid">
-          {visibleNotes.map((note) => {
-            const cat = getCategory(note.category);
-            return (
-              <div
-                key={note.title}
-                className="note-card"
-                style={{
-                  background: `linear-gradient(160deg, ${cat.color}26 0%, var(--bg-card) 65%)`,
-                  borderColor: cat.color + "40",
-                }}
-                onClick={() => tab !== "trash" && setSelected(note)}
-              >
-                <div className="note-card-header">
-                  <span className="note-card-title">{note.title}</span>
-                  {tab !== "trash" && (
-                    <Pin
-                      size={15}
-                      fill={note.is_favorite ? "currentColor" : "none"}
-                      className={`note-pin-icon ${note.is_favorite ? "active" : ""}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onTogglePin(note.title);
-                      }}
-                    />
-                  )}
-                </div>
-                <p className="note-card-body">{note.body}</p>
-                <p className="note-card-date">
-                  {new Date(note.updated_at * 1000).toLocaleDateString()}
-                </p>
-
-                {tab === "trash" && (
-                  <div className="note-trash-actions">
-                    <button
-                      className="btn-secondary"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onRestore(note.title);
-                      }}
-                    >
-                      <RotateCcw size={14} />
-                      Restore
-                    </button>
-                    <button
-                      className="btn-danger"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onPermanentDeleteRequest(note.title);
-                      }}
-                    >
-                      <Trash2 size={14} />
-                      Delete
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-
-          {tab === "all" && (
-            <div
-              className="note-card note-card-new"
-              onClick={() => setSelected(null)}
-            >
-              <Plus size={28} />
-              <span>New Note</span>
-            </div>
-          )}
-        </div>
       </div>
-
-      {selected !== undefined && (
-        <NoteDetailPanel
-          note={selected}
-          onClose={() => setSelected(undefined)}
-          onSave={handleSave}
-          onTogglePin={onTogglePin}
-          onDeleteRequest={onSoftDelete}
-        />
-      )}
     </div>
   );
 }

@@ -1,86 +1,119 @@
+import { useEffect } from "react";
 import {
   Shield,
   Star,
-  Lock,
   FileText,
   CreditCard,
   User,
   Settings,
   Trash2,
+  Lock,
 } from "lucide-react";
-import logo from "../assets/logo.png";
+import brandMark from "../assets/brand-mark.png";
 
-function Sidebar({ activeView, setActiveView, stats }) {
-  const navItems = [
-    { label: "Vault", key: "vault", icon: Shield },
-    { label: "Favorites", key: "favorites", icon: Star },
-    { label: "Passwords", key: "passwords", icon: Lock },
-    { label: "Secure Notes", key: "notes", icon: FileText },
-    { label: "Cards", key: "cards", icon: CreditCard },
-    { label: "Identities", key: "identities", icon: User },
-  ];
+const PRIMARY = [
+  { label: "Vault", key: "vault", icon: Shield, count: "vault" },
+  { label: "Favorites", key: "favorites", icon: Star, count: "favorites" },
+];
 
-  const bottomItems = [
-    { label: "Settings", key: "settings", icon: Settings },
-    { label: "Trash", key: "trash", icon: Trash2 },
-  ];
+const COLLECTIONS = [
+  { label: "Secure Notes", key: "notes", icon: FileText, count: "notes" },
+  { label: "Cards", key: "cards", icon: CreditCard, count: "cards" },
+  { label: "Identities", key: "identities", icon: User, count: "identities" },
+];
 
-  const total = stats ? stats[0] : 0;
-  const fillPercent = Math.min((total / 100) * 100, 100);
+const FOOTER = [
+  { label: "Trash", key: "trash", icon: Trash2, count: "trash" },
+  { label: "Settings", key: "settings", icon: Settings },
+];
+
+function NavItem({ item, active, count, onSelect }) {
+  const Icon = item.icon;
+  return (
+    <button
+      type="button"
+      className={`cx-nav__item ${active ? "is-active" : ""}`}
+      aria-current={active ? "page" : undefined}
+      title={item.label}
+      onClick={() => onSelect(item.key)}
+    >
+      <Icon className="cx-icon" size={18} />
+      <span>{item.label}</span>
+      {item.count && <span className="cx-nav__count">{count}</span>}
+    </button>
+  );
+}
+
+function Sidebar({ activeView, setActiveView, counts, onLock, autoLockMinutes }) {
+  useEffect(() => {
+    function onKey(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "l") {
+        e.preventDefault();
+        onLock();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onLock]);
+
+  const renderGroup = (items) =>
+    items.map((item) => (
+      <NavItem
+        key={item.key}
+        item={item}
+        active={activeView === item.key}
+        count={item.count ? counts[item.count] : undefined}
+        onSelect={setActiveView}
+      />
+    ));
 
   return (
-    <div className="sidebar">
-      <div className="sidebar-logo">
-        <img src={logo} alt="Caraxes" className="sidebar-logo-img" />
-        <h2 className="auth-title">CARAXES</h2>
-        <p className="auth-subtitle">SECURE VAULT</p>
-      </div>
-
-      <nav className="sidebar-nav">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <div
-              key={item.label}
-              className={`sidebar-item ${activeView === item.key ? "active" : ""}`}
-              onClick={() => setActiveView(item.key)}
-            >
-              <Icon size={16} />
-              <span>{item.label}</span>
-            </div>
-          );
-        })}
-      </nav>
-
-      <div className="sidebar-bottom">
-        {bottomItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <div
-              key={item.label}
-              className={`sidebar-item ${activeView === item.key ? "active" : ""}`}
-              onClick={() => setActiveView(item.key)}
-            >
-              <Icon size={16} />
-              <span>{item.label}</span>
-            </div>
-          );
-        })}
-
-        <div className="storage-indicator">
-          <p className="storage-label">
-            <span>PASSWORDS</span>
-            <span>{total}</span>
-          </p>
-          <div className="storage-bar">
-            <div
-              className="storage-fill"
-              style={{ width: `${fillPercent}%` }}
-            />
-          </div>
+    <aside className="cx-sidebar">
+      <div className="cx-brand">
+        <img src={brandMark} alt="Caraxes" />
+        <div className="cx-brand__text">
+          <div className="cx-brand__word">CARAXES</div>
+          <div className="cx-brand__tag">SECURE VAULT</div>
         </div>
       </div>
-    </div>
+
+      <div className="cx-nav__label">
+        <span>VAULT</span>
+      </div>
+      <nav className="cx-nav" aria-label="Vault">
+        {renderGroup(PRIMARY)}
+      </nav>
+
+      <div className="cx-nav__label">
+        <span>COLLECTIONS</span>
+      </div>
+      <nav className="cx-nav" aria-label="Collections">
+        {renderGroup(COLLECTIONS)}
+      </nav>
+
+      <div className="cx-sidebar__spacer" />
+
+      <nav className="cx-nav" aria-label="App">
+        {renderGroup(FOOTER)}
+      </nav>
+
+      <button
+        type="button"
+        className="cx-lock"
+        title="Lock vault (Ctrl+L)"
+        onClick={onLock}
+      >
+        <Lock className="cx-icon" size={18} />
+        <span>Lock vault</span>
+        <span className="cx-kbd">Ctrl L</span>
+      </button>
+      <div className={`cx-autolock ${autoLockMinutes === 0 ? "is-off" : ""}`}>
+        <i />
+        {autoLockMinutes === 0
+          ? "Auto-lock is off"
+          : `Auto-locks after ${autoLockMinutes} min idle`}
+      </div>
+    </aside>
   );
 }
 

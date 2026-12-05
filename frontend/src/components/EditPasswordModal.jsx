@@ -1,56 +1,24 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import { Copy, Eye, EyeOff, Check, Trash2 } from "lucide-react";
-import vaultIcon from "../assets/vault-icon.png";
+import { Copy, Pencil, Trash2 } from "lucide-react";
+import Modal from "./ui/Modal";
+import Button from "./ui/Button";
+import IconButton from "./ui/IconButton";
+import TextField from "./ui/TextField";
+import PasswordField from "./ui/PasswordField";
+import StrengthBar from "./ui/StrengthBar";
+import { useToast } from "./ui/toastContext";
 
-function EditPasswordModal({
-  isOpen,
-  onClose,
-  entry,
-  onSaved,
-  onDeleteRequest,
-}) {
-  const [showPassword, setShowPassword] = useState(false);
-  const [editedPassword, setEditedPassword] = useState("");
-  const [editedUsername, setEditedUsername] = useState("");
-  const [strength, setStrength] = useState("");
+function EditPasswordDialog({ onClose, entry, onSaved, onDeleteRequest }) {
+  const toast = useToast();
+  const [editedPassword, setEditedPassword] = useState(entry.password);
+  const [editedUsername, setEditedUsername] = useState(entry.username);
   const [error, setError] = useState("");
-  const [validationError, setValidationError] = useState("");
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (isOpen && entry) {
-      setEditedUsername(entry.username);
-      setEditedPassword(entry.password);
-      setError("");
-      setValidationError("");
-    }
-  }, [isOpen, entry]);
-
-  useEffect(() => {
-    if (editedPassword) {
-      invoke("password_strength_cmd", { password: editedPassword }).then(
-        setStrength,
-      );
-    }
-  }, [editedPassword]);
-
-  if (!isOpen || !entry) return null;
-
-  const strengthColor =
-    strength === "Strong"
-      ? "var(--success)"
-      : strength === "Medium"
-        ? "var(--warning)"
-        : "var(--error)";
-  const strengthPercent =
-    strength === "Strong" ? 100 : strength === "Medium" ? 60 : 25;
 
   async function handleCopy() {
     await writeText(editedPassword);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1200);
+    toast("Password copied");
   }
 
   async function handleSave() {
@@ -63,6 +31,7 @@ function EditPasswordModal({
       });
       onSaved();
       onClose();
+      toast("Changes saved");
     } catch (err) {
       setError(err);
     }
@@ -70,118 +39,90 @@ function EditPasswordModal({
 
   function handleSaveClick() {
     if (!editedUsername.trim()) {
-      setValidationError("Username / Email is required.");
+      setError("Username / Email is required.");
       return;
     }
-
     if (!editedPassword.trim()) {
-      setValidationError("Password is required.");
+      setError("Password is required.");
       return;
     }
-
-    setValidationError("");
     handleSave();
   }
 
+  function handleEnter(e) {
+    if (e.key === "Enter" && e.target.tagName === "INPUT") {
+      e.preventDefault();
+      handleSaveClick();
+    }
+  }
+
   return (
-    <div
-      className="modal-overlay"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget)
-          e.currentTarget.dataset.downOnOverlay = "true";
-      }}
-      onClick={(e) => {
-        if (
-          e.target === e.currentTarget &&
-          e.currentTarget.dataset.downOnOverlay === "true"
-        ) {
-          onClose();
-        }
-        e.currentTarget.dataset.downOnOverlay = "false";
-      }}
-    >
-      <div className="modal">
-        <div className="modal-header">
-          <div className="modal-title-group">
-            <img src={vaultIcon} alt="" className="modal-title-icon" />
-            <h2>Edit Password</h2>
-          </div>
-          <button className="modal-close" onClick={onClose}>
-            ×
-          </button>
-        </div>
-
-        {(validationError || error) && (
-          <p style={{ color: "var(--error)" }}>{validationError || error}</p>
-        )}
-
-        <label>Website</label>
-        <input value={entry.site} readOnly />
-
-        <label>Username / Email</label>
-        <input
-          value={editedUsername}
-          onChange={(e) => setEditedUsername(e.target.value)}
-        />
-
-        <label>Password</label>
-        <div className="password-field">
-          <input
-            type={showPassword ? "text" : "password"}
-            value={editedPassword}
-            onChange={(e) => setEditedPassword(e.target.value)}
-          />
-          <button
-            className="icon-btn"
-            onClick={() => setShowPassword(!showPassword)}
-            title="Show password"
-          >
-            {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-          </button>
-          <button
-            className="icon-btn"
-            onClick={handleCopy}
-            title="Copy password"
-          >
-            {copied ? <Check size={15} /> : <Copy size={15} />}
-          </button>
-        </div>
-
-        {strength && (
-          <div className="strength-row">
-            <span>Strength:</span>
-            <div className="strength-bar">
-              <div
-                className="strength-fill"
-                style={{
-                  width: `${strengthPercent}%`,
-                  backgroundColor: strengthColor,
-                }}
-              />
-            </div>
-            <span style={{ color: strengthColor }}>{strength}</span>
-          </div>
-        )}
-
-        <div className="modal-actions">
-          <button className="btn-secondary" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            className="btn-danger"
+    <Modal
+      isOpen
+      onClose={onClose}
+      icon={Pencil}
+      title="Edit password"
+      subtitle={entry.site}
+      footer={
+        <>
+          <Button
+            variant="danger"
+            icon={Trash2}
+            className="cx-modal__delete"
             onClick={() => {
               onDeleteRequest(entry.site);
               onClose();
             }}
           >
-            <Trash2 size={14} />
             Delete
-          </button>
-          <button onClick={handleSaveClick}>Save Changes</button>
+          </Button>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={handleSaveClick}>Save changes</Button>
+        </>
+      }
+    >
+      <div className="cx-modal__fields" onKeyDown={handleEnter}>
+        <TextField label="Website" value={entry.site} readOnly />
+
+        <TextField
+          label="Username or email"
+          value={editedUsername}
+          onChange={(e) => setEditedUsername(e.target.value)}
+          data-autofocus
+        />
+
+        <div>
+          <PasswordField
+            label="Password"
+            value={editedPassword}
+            onChange={(e) => setEditedPassword(e.target.value)}
+            right={
+              <IconButton
+                small
+                icon={Copy}
+                label="Copy password"
+                onClick={handleCopy}
+              />
+            }
+          />
+          <StrengthBar password={editedPassword} />
         </div>
+
+        {error && (
+          <p className="cx-error" role="alert">
+            {error}
+          </p>
+        )}
       </div>
-    </div>
+    </Modal>
   );
+}
+
+function EditPasswordModal({ isOpen, entry, ...props }) {
+  if (!isOpen || !entry) return null;
+  return <EditPasswordDialog key={entry.site} entry={entry} {...props} />;
 }
 
 export default EditPasswordModal;

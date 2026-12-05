@@ -1,68 +1,56 @@
 import { Trash2, RotateCcw } from "lucide-react";
-import { getSiteIcon } from "../utils/siteIcons";
+import PageHeader from "./ui/PageHeader";
+import EmptyState from "./ui/EmptyState";
+import Button from "./ui/Button";
+import SiteTile from "./SiteTile";
 
 function TrashView({ entries, onRestore, onPermanentDelete }) {
   const deletedEntries = entries.filter((entry) => entry.is_deleted);
 
   return (
-    <div>
-      <div className="view-header">
-        <div className="view-header-icon view-header-icon-error">
-          <Trash2 size={20} />
-        </div>
-        <div>
-          <h1>Trash</h1>
-          <p>Deleted items can be restored or permanently removed.</p>
-        </div>
-      </div>
+    <div className="cx-page">
+      <PageHeader
+        icon={Trash2}
+        title="Trash"
+        subtitle="Deleted passwords can be restored or permanently removed."
+      />
 
       {deletedEntries.length === 0 && (
-        <div className="empty-state">
-          <Trash2 size={32} className="empty-state-icon" />
-          <p className="empty-state-title">Trash is empty</p>
-          <p className="empty-state-desc">Deleted entries will appear here.</p>
-        </div>
+        <EmptyState
+          icon={Trash2}
+          title="Trash is empty"
+          description="Deleted passwords will appear here."
+        />
       )}
 
-      <div className="trash-list">
-        {deletedEntries.map((entry) => {
-          const iconSrc = getSiteIcon(entry.site);
-          return (
-            <div key={entry.site} className="trash-item">
-              <div className="trash-item-info">
-                <div className="entry-icon-box">
-                  {iconSrc ? (
-                    <img src={iconSrc} alt="" />
-                  ) : (
-                    <span className="entry-icon-initial">
-                      {entry.site.charAt(0).toUpperCase()}
-                    </span>
-                  )}
-                </div>
-                <div>
-                  <p className="entry-site">{entry.site}</p>
-                  <p className="entry-username">{entry.username}</p>
-                </div>
-              </div>
-              <div className="trash-item-actions">
-                <button
-                  className="btn-secondary"
-                  onClick={() => onRestore(entry.site)}
-                >
-                  <RotateCcw size={14} />
-                  Restore
-                </button>
-                <button
-                  className="btn-danger"
-                  onClick={() => onPermanentDelete(entry.site)}
-                >
-                  <Trash2 size={14} />
-                  Delete
-                </button>
-              </div>
+      <div className="cx-rows">
+        {deletedEntries.map((entry) => (
+          <div key={entry.site} className="cx-row">
+            <SiteTile site={entry.site} />
+            <div className="cx-row__who">
+              <p className="cx-row__title">{entry.site}</p>
+              <p className="cx-row__sub">{entry.username}</p>
             </div>
-          );
-        })}
+            <div className="cx-row__actions">
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={RotateCcw}
+                onClick={() => onRestore(entry.site)}
+              >
+                Restore
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                icon={Trash2}
+                onClick={() => onPermanentDelete(entry.site)}
+              >
+                Delete
+              </Button>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

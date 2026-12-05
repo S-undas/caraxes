@@ -1,41 +1,30 @@
 import { Check, Lock, ShieldCheck } from "lucide-react";
-import logo from "../assets/logo.png";
+import AuthCard from "../components/AuthCard";
+import Button from "../components/ui/Button";
 
 function VaultCreatedPage({ onContinue }) {
   return (
-    <div className="auth-screen">
-      <div className="auth-card">
-        <img src={logo} alt="Caraxes" className="auth-logo-img" />
-        <h1 className="auth-title">CARAXES</h1>
-        <p className="auth-subtitle">SECURE VAULT</p>
-
-        <div className="success-icon">
-          <Check size={36} />
+    <AuthCard title="Vault created">
+      <div className="cx-authcard__body cx-authcard__body--center">
+        <div className="cx-authcard__success">
+          <Check size={30} />
         </div>
 
-        <h2 className="success-heading">Vault Created Successfully</h2>
-        <p className="success-subtext">Your encrypted vault is ready.</p>
-
-        <div className="success-divider">
-          <span className="success-divider-dot">✦</span>
-        </div>
-
-        <p className="success-description">
-          All set. Everything from here is encrypted and stored only on your
-          device.
+        <p className="cx-authcard__text">
+          Your encrypted vault is ready. Everything from here is encrypted and
+          stored only on your device.
         </p>
 
-        <button className="success-unlock-btn" onClick={onContinue}>
-          <Lock size={16} />
-          Unlock Vault
-        </button>
+        <Button block icon={Lock} onClick={onContinue} data-autofocus>
+          Unlock vault
+        </Button>
 
-        <p className="success-footnote">
+        <p className="cx-authcard__note">
           <ShieldCheck size={14} />
           Continue to unlock your vault for the first time.
         </p>
       </div>
-    </div>
+    </AuthCard>
   );
 }
 

@@ -1,42 +1,35 @@
-import { useState } from "react";
+import { ShieldCheck } from "lucide-react";
 import AuthCard from "../components/AuthCard";
-import PasswordInput from "../components/PasswordInput";
+import Button from "../components/ui/Button";
+import PasswordField from "../components/ui/PasswordField";
 
-function UnlockPage({
-  password,
-  setPassword,
-  onUnlock,
-  error,
-  hideForgotPassword,
-}) {
-  const [pressed, setPressed] = useState(false);
-
-  function triggerUnlock() {
-    setPressed(true);
-    setTimeout(() => setPressed(false), 150);
-    onUnlock();
-  }
-
+function UnlockPage({ password, setPassword, onUnlock, error }) {
   return (
-    <AuthCard title="Unlock Your Vault" subtitle="SECURE VAULT">
-      <PasswordInput
-        label="Master Password"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        onEnter={triggerUnlock}
-        autoFocus={true}
-      />
-      {!hideForgotPassword && <p className="auth-forgot">Forgot Password?</p>}
-      <button
-        className={pressed ? "btn-pressed" : ""}
-        onClick={triggerUnlock}
-        style={{ width: "100%" }}
-      >
-        Unlock
-      </button>
-      {error && (
-        <p style={{ color: "var(--error)", marginTop: "16px" }}>{error}</p>
-      )}
+    <AuthCard title="Unlock your vault">
+      <div className="cx-authcard__body">
+        <PasswordField
+          label="Master password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && onUnlock()}
+          autoFocus
+        />
+
+        {error && (
+          <p className="cx-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <Button block onClick={onUnlock}>
+          Unlock
+        </Button>
+
+        <p className="cx-authcard__note">
+          <ShieldCheck size={14} />
+          There is no password recovery, so keep your master password safe.
+        </p>
+      </div>
     </AuthCard>
   );
 }

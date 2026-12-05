@@ -1,0 +1,145 @@
+/* ==== IDENTITIES ==== */
+.cx-idents {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+.cx-ident {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 15px;
+  background:
+    radial-gradient(
+      220px 120px at 0 0,
+      rgba(194, 58, 34, 0.1),
+      transparent
+    ),
+    linear-gradient(180deg, var(--surface-2), #101014);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  transition:
+    transform 0.16s var(--ease),
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.cx-ident:hover,
+.cx-ident:focus-within {
+  transform: translateY(-2px);
+  border-color: rgba(194, 58, 34, 0.38);
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(194, 58, 34, 0.08);
+}
+.cx-ident__open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+}
+.cx-ident__open:hover,
+.cx-ident__open:active {
+  background: transparent;
+  transform: none;
+}
+.cx-ident__open:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+.cx-ident__head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  pointer-events: none;
+}
+.cx-ident__head .cx-iconbtn {
+  pointer-events: auto;
+}
+.cx-ident__avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(194, 58, 34, 0.32);
+  background: linear-gradient(
+    145deg,
+    rgba(194, 58, 34, 0.28),
+    rgba(151, 35, 20, 0.08)
+  );
+  color: var(--ember-300);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.cx-ident__who {
+  flex: 1;
+  min-width: 0;
+}
+.cx-ident__who h3,
+.cx-ident__who p {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-ident__who h3 {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+.cx-ident__who p {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.cx-ident__rows {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.cx-ident__rows li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 0 0 0 2px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.cx-ident__rows li > .cx-icon {
+  color: var(--text-3);
+}
+.cx-ident__rows li > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cx-ident__rows .cx-iconbtn {
+  width: 28px;
+  height: 28px;
+  opacity: 0;
+  pointer-events: auto;
+}
+.cx-ident:hover .cx-ident__rows .cx-iconbtn,
+.cx-ident:focus-within .cx-ident__rows .cx-iconbtn {
+  opacity: 1;
+}
+.cx-ident__rows .cx-ident__none {
+  color: var(--text-3);
+}

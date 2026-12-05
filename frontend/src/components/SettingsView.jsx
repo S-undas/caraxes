@@ -1,93 +1,85 @@
 import { useState } from "react";
 import { Lock, Clock, KeyRound, Settings as SettingsIcon } from "lucide-react";
+import PageHeader from "./ui/PageHeader";
+import Button from "./ui/Button";
+import Select from "./ui/Select";
 import ChangePasswordModal from "./ChangePasswordModal";
+import { useToast } from "./ui/toastContext";
+
+const AUTO_LOCK_OPTIONS = [
+  { value: "1", label: "1 minute" },
+  { value: "5", label: "5 minutes" },
+  { value: "15", label: "15 minutes" },
+  { value: "0", label: "Never" },
+];
+
+function SettingRow({ icon: Icon, title, description, children }) {
+  return (
+    <div className="cx-setting">
+      <div className="cx-setting__icon">
+        <Icon className="cx-icon" size={18} />
+      </div>
+      <div className="cx-setting__text">
+        <h3>{title}</h3>
+        <p>{description}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
 
 function SettingsView({ onLock, autoLockMinutes, setAutoLockMinutes }) {
   const [showChangePassword, setShowChangePassword] = useState(false);
-  const [changedMessage, setChangedMessage] = useState("");
-
-  function handleChanged() {
-    setChangedMessage("Master password updated successfully.");
-    setTimeout(() => setChangedMessage(""), 4000);
-  }
+  const toast = useToast();
 
   return (
-    <div>
-      <div className="view-header">
-        <SettingsIcon size={22} color="var(--accent)" />
-        <div>
-          <h1>Settings</h1>
-          <p>Customize Caraxes to your liking.</p>
-        </div>
-      </div>
+    <div className="cx-page">
+      <PageHeader
+        icon={SettingsIcon}
+        title="Settings"
+        subtitle="Customize Caraxes to your liking."
+      />
 
-      {changedMessage && (
-        <p style={{ color: "var(--success)", marginBottom: "12px" }}>
-          {changedMessage}
-        </p>
-      )}
-
-      <div className="settings-list">
-        <div className="settings-row">
-          <div className="settings-row-left">
-            <div className="settings-row-icon">
-              <Lock size={16} />
-            </div>
-            <div>
-              <p className="settings-row-title">Lock Vault</p>
-              <p className="settings-row-desc">
-                Immediately lock your vault and return to the unlock screen.
-              </p>
-            </div>
-          </div>
-          <button onClick={onLock}>Lock Now</button>
-        </div>
-
-        <div className="settings-row">
-          <div className="settings-row-left">
-            <div className="settings-row-icon">
-              <Clock size={16} />
-            </div>
-            <div>
-              <p className="settings-row-title">Auto Lock</p>
-              <p className="settings-row-desc">
-                Automatically lock the vault after a period of inactivity.
-              </p>
-            </div>
-          </div>
-          <select
-            value={autoLockMinutes}
-            onChange={(e) => setAutoLockMinutes(Number(e.target.value))}
+      <section className="cx-settings" aria-label="Security">
+        <h2 className="cx-settings__title">Security</h2>
+        <div className="cx-settings__group">
+          <SettingRow
+            icon={Lock}
+            title="Lock vault"
+            description="Immediately lock your vault and return to the unlock screen."
           >
-            <option value={1}>1 minute</option>
-            <option value={5}>5 minutes</option>
-            <option value={15}>15 minutes</option>
-            <option value={0}>Never</option>
-          </select>
-        </div>
+            <Button onClick={onLock}>Lock now</Button>
+          </SettingRow>
 
-        <div className="settings-row">
-          <div className="settings-row-left">
-            <div className="settings-row-icon">
-              <KeyRound size={16} />
-            </div>
-            <div>
-              <p className="settings-row-title">Master Password</p>
-              <p className="settings-row-desc">
-                Change the password used to unlock your vault.
-              </p>
-            </div>
-          </div>
-          <button onClick={() => setShowChangePassword(true)}>
-            Change Password
-          </button>
+          <SettingRow
+            icon={Clock}
+            title="Auto lock"
+            description="Automatically lock the vault after a period of inactivity."
+          >
+            <Select
+              label="Auto lock"
+              value={String(autoLockMinutes)}
+              onChange={(value) => setAutoLockMinutes(Number(value))}
+              options={AUTO_LOCK_OPTIONS}
+            />
+          </SettingRow>
+
+          <SettingRow
+            icon={KeyRound}
+            title="Master password"
+            description="Change the password used to unlock your vault."
+          >
+            <Button variant="ghost" onClick={() => setShowChangePassword(true)}>
+              Change password
+            </Button>
+          </SettingRow>
         </div>
-      </div>
+      </section>
 
       <ChangePasswordModal
         isOpen={showChangePassword}
         onClose={() => setShowChangePassword(false)}
-        onChanged={handleChanged}
+        onChanged={() => toast("Master password updated")}
       />
     </div>
   );

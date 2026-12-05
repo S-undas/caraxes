@@ -75,15 +75,27 @@ function MainAppPage({
   onConfirmPermanentDeleteIdentity,
 }) {
   const editingEntry = entries.find((e) => e.site === editingSite) || null;
+
+  const counts = {
+    vault: entries.filter((e) => !e.is_deleted).length,
+    favorites: entries.filter((e) => e.is_favorite && !e.is_deleted).length,
+    notes: notes.filter((n) => !n.is_deleted).length,
+    cards: cards.filter((c) => !c.is_deleted).length,
+    identities: identities.filter((i) => !i.is_deleted).length,
+    trash: entries.filter((e) => e.is_deleted).length,
+  };
+
   return (
-    <div className="app-shell">
+    <div className="cx-shell">
       <Sidebar
         activeView={activeView}
         setActiveView={setActiveView}
-        stats={stats}
+        counts={counts}
+        onLock={onLock}
+        autoLockMinutes={autoLockMinutes}
       />
-      <div className="main-content">
-        {(activeView === "vault" || activeView === "passwords") && (
+      <main className="cx-main">
+        {activeView === "vault" && (
           <VaultView
             entries={entries}
             stats={stats}
@@ -100,32 +112,7 @@ function MainAppPage({
             onAdd={onAdd}
             onUpdate={onUpdate}
             onToggleFavorite={onToggleFavorite}
-            simplified={activeView === "passwords"}
             error={error}
-          />
-        )}
-
-        {activeView === "favorites" && (
-          <FavoritesView
-            entries={entries}
-            onUpdate={onUpdate}
-            onToggleFavorite={onToggleFavorite}
-          />
-        )}
-
-        {activeView === "trash" && (
-          <TrashView
-            entries={entries}
-            onRestore={onRestore}
-            onPermanentDelete={onPermanentDelete}
-          />
-        )}
-
-        {activeView === "settings" && (
-          <SettingsView
-            onLock={onLock}
-            autoLockMinutes={autoLockMinutes}
-            setAutoLockMinutes={setAutoLockMinutes}
           />
         )}
 
@@ -164,7 +151,31 @@ function MainAppPage({
             onPermanentDeleteRequest={onPermanentDeleteIdentityRequest}
           />
         )}
-      </div>
+
+        {activeView === "favorites" && (
+          <FavoritesView
+            entries={entries}
+            onUpdate={onUpdate}
+            onToggleFavorite={onToggleFavorite}
+          />
+        )}
+
+        {activeView === "trash" && (
+          <TrashView
+            entries={entries}
+            onRestore={onRestore}
+            onPermanentDelete={onPermanentDelete}
+          />
+        )}
+
+        {activeView === "settings" && (
+          <SettingsView
+            onLock={onLock}
+            autoLockMinutes={autoLockMinutes}
+            setAutoLockMinutes={setAutoLockMinutes}
+          />
+        )}
+      </main>
 
       <EditPasswordModal
         isOpen={!!editingSite}
@@ -176,7 +187,6 @@ function MainAppPage({
 
       <ConfirmModal
         isOpen={!!confirmingDelete}
-        title="Delete Confirmation"
         question="Move to Trash?"
         message="This item will be moved to Trash. You can restore it later."
         confirmLabel="Move to Trash"
@@ -186,7 +196,6 @@ function MainAppPage({
 
       <ConfirmModal
         isOpen={!!confirmingPermanentDelete}
-        title="Delete Confirmation"
         question="Delete Permanently?"
         message="This action cannot be undone."
         confirmLabel="Delete Forever"
@@ -196,7 +205,6 @@ function MainAppPage({
 
       <ConfirmModal
         isOpen={!!confirmingNoteDelete}
-        title="Delete Confirmation"
         question="Delete Permanently?"
         message="This action cannot be undone."
         confirmLabel="Delete Forever"
@@ -206,7 +214,6 @@ function MainAppPage({
 
       <ConfirmModal
         isOpen={!!confirmingCardDelete}
-        title="Delete Confirmation"
         question="Delete Permanently?"
         message="This action cannot be undone."
         confirmLabel="Delete Forever"
@@ -216,7 +223,6 @@ function MainAppPage({
 
       <ConfirmModal
         isOpen={!!confirmingIdentityDelete}
-        title="Delete Confirmation"
         question="Delete Permanently?"
         message="This action cannot be undone."
         confirmLabel="Delete Forever"
