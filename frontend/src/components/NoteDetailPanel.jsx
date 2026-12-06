@@ -5,6 +5,8 @@ import SidePanel from "./ui/SidePanel";
 import Button from "./ui/Button";
 import IconButton from "./ui/IconButton";
 import TextField from "./ui/TextField";
+import ConfirmModal from "./ConfirmModal";
+import { useReportDirty } from "./ui/dirtyContext";
 
 function NoteDetailPanel({
   note,
@@ -19,14 +21,19 @@ function NoteDetailPanel({
     note ? note.category || "personal" : "personal",
   );
   const [error, setError] = useState("");
+  const [confirmingTrash, setConfirmingTrash] = useState(false);
+  const [initial] = useState(() => JSON.stringify([title, body, category]));
 
-  function handleSave() {
+  useReportDirty(JSON.stringify([title, body, category]) !== initial);
+
+  async function handleSave() {
     if (!title.trim()) {
       setError("Title is required.");
       return;
     }
     setError("");
-    onSave(note ? note.title : null, title, body, category);
+    const result = await onSave(note ? note.id : null, title, body, category);
+    if (result) setError(result);
   }
 
   return (
@@ -49,15 +56,12 @@ function NoteDetailPanel({
                 active={note.is_favorite}
                 aria-pressed={note.is_favorite}
                 label={note.is_favorite ? "Unpin note" : "Pin note"}
-                onClick={() => onTogglePin(note.title)}
+                onClick={() => onTogglePin(note.id)}
               />
               <IconButton
                 icon={Trash2}
                 label="Move to Trash"
-                onClick={() => {
-                  onDeleteRequest(note.title);
-                  onClose();
-                }}
+                onClick={() => setConfirmingTrash(true)}
               />
             </>
           )}
@@ -107,6 +111,18 @@ function NoteDetailPanel({
           placeholder="Write your note…"
         />
       </div>
+
+      <ConfirmModal
+        isOpen={confirmingTrash}
+        question="Move to Trash?"
+        message="This item will be moved to Trash. You can restore it later."
+        confirmLabel="Move to Trash"
+        onConfirm={() => {
+          setConfirmingTrash(false);
+          onDeleteRequest(note.id);
+        }}
+        onCancel={() => setConfirmingTrash(false)}
+      />
     </SidePanel>
   );
 }

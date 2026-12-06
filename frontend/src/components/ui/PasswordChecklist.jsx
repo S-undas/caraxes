@@ -3,7 +3,10 @@ import { Check, Circle } from "lucide-react";
 function PasswordChecklist({ checks }) {
   const requirements = [
     { ok: checks.hasMinLength, label: "At least 8 characters" },
-    { ok: checks.hasNumberAndSymbol, label: "Include numbers and symbols" },
+    {
+      ok: checks.hasLetterNumberSymbol,
+      label: "Include a letter, a number and a symbol",
+    },
     { ok: checks.passwordsMatch, label: "Passwords match" },
   ];
 

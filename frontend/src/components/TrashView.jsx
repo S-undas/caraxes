@@ -25,7 +25,7 @@ function TrashView({ entries, onRestore, onPermanentDelete }) {
 
       <div className="cx-rows">
         {deletedEntries.map((entry) => (
-          <div key={entry.site} className="cx-row">
+          <div key={entry.id} className="cx-row">
             <SiteTile site={entry.site} />
             <div className="cx-row__who">
               <p className="cx-row__title">{entry.site}</p>
@@ -36,7 +36,7 @@ function TrashView({ entries, onRestore, onPermanentDelete }) {
                 variant="ghost"
                 size="sm"
                 icon={RotateCcw}
-                onClick={() => onRestore(entry.site)}
+                onClick={() => onRestore(entry.id)}
               >
                 Restore
               </Button>
@@ -44,7 +44,7 @@ function TrashView({ entries, onRestore, onPermanentDelete }) {
                 variant="danger"
                 size="sm"
                 icon={Trash2}
-                onClick={() => onPermanentDelete(entry.site)}
+                onClick={() => onPermanentDelete(entry.id)}
               >
                 Delete
               </Button>

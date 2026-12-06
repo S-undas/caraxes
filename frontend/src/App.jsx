@@ -8,6 +8,16 @@ import VaultCreatedPage from "./pages/VaultCreatedPage";
 import "./styles/index.css";
 import { useToast } from "./components/ui/toastContext";
 
+const AUTO_LOCK_KEY = "caraxes.autoLockMinutes";
+const AUTO_LOCK_VALUES = [0, 1, 5, 15];
+
+function loadAutoLock() {
+  const saved = localStorage.getItem(AUTO_LOCK_KEY);
+  return saved !== null && AUTO_LOCK_VALUES.includes(Number(saved))
+    ? Number(saved)
+    : 5;
+}
+
 function App() {
   const toast = useToast();
   const [vaultExists, setVaultExists] = useState(null);
@@ -27,13 +37,14 @@ function App() {
   const [newEntryPassword, setNewEntryPassword] = useState("");
   const [search, setSearch] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
-  const [editingSite, setEditingSite] = useState(null);
+  const [editingId, setEditingId] = useState(null);
   const [activeView, setActiveView] = useState("vault");
   const [confirmingDelete, setConfirmingDelete] = useState(null);
   const [confirmingPermanentDelete, setConfirmingPermanentDelete] =
     useState(null);
   const [vaultJustCreated, setVaultJustCreated] = useState(false);
-  const [autoLockMinutes, setAutoLockMinutes] = useState(5);
+  const [autoLockMinutes, setAutoLockMinutes] = useState(loadAutoLock);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const checkVault = invoke("vault_exists");
@@ -90,6 +101,7 @@ function App() {
 
   async function handleCreate() {
     setError("");
+    setBusy(true);
     try {
       await invoke("init_vault", { password });
       setVaultExists(true);
@@ -97,6 +109,7 @@ function App() {
     } catch (err) {
       setError(err);
     }
+    setBusy(false);
   }
 
   async function handleContinueAfterCreate() {
@@ -106,12 +119,14 @@ function App() {
 
   async function handleUnlock() {
     setError("");
+    setBusy(true);
     try {
       await invoke("unlock_vault", { password });
       await loadVaultData();
     } catch (err) {
       setError(err);
     }
+    setBusy(false);
   }
 
   async function handleAdd() {
@@ -133,150 +148,149 @@ function App() {
     }
   }
 
-  function handleUpdate(site) {
-    setEditingSite(site);
+  function handleShowAddModal(open) {
+    setShowAddModal(open);
+    setError("");
   }
 
-  function handleDelete(site) {
-    setConfirmingDelete(site);
+  function handleUpdate(id) {
+    setEditingId(id);
+  }
+
+  function handleDelete(id) {
+    setConfirmingDelete(id);
   }
 
   async function confirmSoftDelete() {
-    setError("");
     try {
-      await invoke("soft_delete_cmd", { site: confirmingDelete });
+      await invoke("soft_delete_cmd", { id: confirmingDelete });
       setConfirmingDelete(null);
       await loadVaultData();
       toast("Moved to Trash");
     } catch (err) {
-      setError(err);
+      toast(err, "error");
     }
   }
 
-  async function handleRestore(site) {
-    setError("");
+  async function handleRestore(id) {
     try {
-      await invoke("restore_cmd", { site });
+      await invoke("restore_cmd", { id });
       await loadVaultData();
       toast("Password restored");
     } catch (err) {
-      setError(err);
+      toast(err, "error");
     }
   }
 
-  function handlePermanentDelete(site) {
-    setConfirmingPermanentDelete(site);
+  function handlePermanentDelete(id) {
+    setConfirmingPermanentDelete(id);
   }
 
   async function confirmPermanentDelete() {
-    setError("");
     try {
       await invoke("permanently_delete_cmd", {
-        site: confirmingPermanentDelete,
+        id: confirmingPermanentDelete,
       });
       setConfirmingPermanentDelete(null);
       await loadVaultData();
       toast("Deleted permanently");
     } catch (err) {
-      setError(err);
+      toast(err, "error");
     }
   }
 
-  async function handleToggleFavorite(site) {
+  async function handleToggleFavorite(id) {
     setEntries((prev) =>
       prev.map((e) =>
-        e.site === site ? { ...e, is_favorite: !e.is_favorite } : e,
+        e.id === id ? { ...e, is_favorite: !e.is_favorite } : e,
       ),
     );
     try {
-      await invoke("toggle_favorite_cmd", { site });
+      await invoke("toggle_favorite_cmd", { id });
     } catch (err) {
       setEntries((prev) =>
         prev.map((e) =>
-          e.site === site ? { ...e, is_favorite: !e.is_favorite } : e,
+          e.id === id ? { ...e, is_favorite: !e.is_favorite } : e,
         ),
       );
-      setError(err);
+      toast(err, "error");
     }
   }
 
   async function handleAddNote(title, body, category) {
-    setError("");
     try {
       await invoke("add_note", { title, body, category });
       await loadVaultData();
       toast("Note added");
+      return null;
     } catch (err) {
-      setError(err);
+      return err;
     }
   }
 
-  async function handleUpdateNote(originalTitle, title, body, category) {
-    setError("");
+  async function handleUpdateNote(id, title, body, category) {
     try {
-      await invoke("update_note", { originalTitle, title, body, category });
+      await invoke("update_note", { id, title, body, category });
       await loadVaultData();
       toast("Note saved");
+      return null;
     } catch (err) {
-      setError(err);
+      return err;
     }
   }
 
-  async function handleToggleNotePin(title) {
+  async function handleToggleNotePin(id) {
     setNotes((prev) =>
       prev.map((n) =>
-        n.title === title ? { ...n, is_favorite: !n.is_favorite } : n,
+        n.id === id ? { ...n, is_favorite: !n.is_favorite } : n,
       ),
     );
     try {
-      await invoke("toggle_note_favorite_cmd", { title });
+      await invoke("toggle_note_favorite_cmd", { id });
     } catch (err) {
       setNotes((prev) =>
         prev.map((n) =>
-          n.title === title ? { ...n, is_favorite: !n.is_favorite } : n,
+          n.id === id ? { ...n, is_favorite: !n.is_favorite } : n,
         ),
       );
-      setError(err);
+      toast(err, "error");
     }
   }
 
-  async function handleSoftDeleteNote(title) {
-    setError("");
+  async function handleSoftDeleteNote(id) {
     try {
-      await invoke("soft_delete_note_cmd", { title });
+      await invoke("soft_delete_note_cmd", { id });
       await loadVaultData();
       toast("Moved to Trash");
     } catch (err) {
-      setError(err);
+      toast(err, "error");
     }
   }
 
-  async function handleRestoreNote(title) {
-    setError("");
+  async function handleRestoreNote(id) {
     try {
-      await invoke("restore_note_cmd", { title });
+      await invoke("restore_note_cmd", { id });
       await loadVaultData();
       toast("Note restored");
     } catch (err) {
-      setError(err);
+      toast(err, "error");
     }
   }
 
-  function handlePermanentDeleteNoteRequest(title) {
-    setConfirmingNoteDelete(title);
+  function handlePermanentDeleteNoteRequest(id) {
+    setConfirmingNoteDelete(id);
   }
 
   async function confirmPermanentDeleteNote() {
-    setError("");
     try {
       await invoke("permanently_delete_note_cmd", {
-        title: confirmingNoteDelete,
+        id: confirmingNoteDelete,
       });
       setConfirmingNoteDelete(null);
       await loadVaultData();
       toast("Deleted permanently");
     } catch (err) {
-      setError(err);
+      toast(err, "error");
     }
   }
 
@@ -289,7 +303,6 @@ function App() {
     issuer,
     theme,
   ) {
-    setError("");
     try {
       await invoke("add_card", {
         cardNumber,
@@ -304,13 +317,12 @@ function App() {
       toast("Card added");
       return null;
     } catch (err) {
-      setError(err);
       return err;
     }
   }
 
   async function handleUpdateCard(
-    originalNickname,
+    id,
     cardNumber,
     cardholderName,
     expiry,
@@ -319,10 +331,9 @@ function App() {
     issuer,
     theme,
   ) {
-    setError("");
     try {
       await invoke("update_card", {
-        originalNickname,
+        id,
         cardNumber,
         cardholderName,
         expiry,
@@ -335,66 +346,62 @@ function App() {
       toast("Card saved");
       return null;
     } catch (err) {
-      setError(err);
       return err;
     }
   }
 
-  async function handleToggleCardPin(nickname) {
+  async function handleToggleCardPin(id) {
     setCards((prev) =>
       prev.map((c) =>
-        c.nickname === nickname ? { ...c, is_favorite: !c.is_favorite } : c,
+        c.id === id ? { ...c, is_favorite: !c.is_favorite } : c,
       ),
     );
     try {
-      await invoke("toggle_card_favorite_cmd", { nickname });
+      await invoke("toggle_card_favorite_cmd", { id });
     } catch (err) {
       setCards((prev) =>
         prev.map((c) =>
-          c.nickname === nickname ? { ...c, is_favorite: !c.is_favorite } : c,
+          c.id === id ? { ...c, is_favorite: !c.is_favorite } : c,
         ),
       );
-      setError(err);
+      toast(err, "error");
     }
   }
 
-  async function handleSoftDeleteCard(nickname) {
-    setError("");
+  async function handleSoftDeleteCard(id) {
     try {
-      await invoke("soft_delete_card_cmd", { nickname });
+      await invoke("soft_delete_card_cmd", { id });
       await loadVaultData();
       toast("Moved to Trash");
     } catch (err) {
-      setError(err);
+      toast(err, "error");
     }
   }
 
-  async function handleRestoreCard(nickname) {
-    setError("");
+  async function handleRestoreCard(id) {
     try {
-      await invoke("restore_card_cmd", { nickname });
+      await invoke("restore_card_cmd", { id });
       await loadVaultData();
       toast("Card restored");
     } catch (err) {
-      setError(err);
+      toast(err, "error");
     }
   }
 
-  function handlePermanentDeleteCardRequest(nickname) {
-    setConfirmingCardDelete(nickname);
+  function handlePermanentDeleteCardRequest(id) {
+    setConfirmingCardDelete(id);
   }
 
   async function confirmPermanentDeleteCard() {
-    setError("");
     try {
       await invoke("permanently_delete_card_cmd", {
-        nickname: confirmingCardDelete,
+        id: confirmingCardDelete,
       });
       setConfirmingCardDelete(null);
       await loadVaultData();
       toast("Deleted permanently");
     } catch (err) {
-      setError(err);
+      toast(err, "error");
     }
   }
 
@@ -410,7 +417,6 @@ function App() {
   }
 
   async function handleAddIdentity(label, fullName, fields) {
-    setError("");
     try {
       await invoke("add_identity", {
         label,
@@ -421,16 +427,14 @@ function App() {
       toast("Identity added");
       return null;
     } catch (err) {
-      setError(err);
       return err;
     }
   }
 
-  async function handleUpdateIdentity(originalLabel, label, fullName, fields) {
-    setError("");
+  async function handleUpdateIdentity(id, label, fullName, fields) {
     try {
       await invoke("update_identity", {
-        originalLabel,
+        id,
         label,
         fullName,
         ...identityFieldArgs(fields),
@@ -439,76 +443,91 @@ function App() {
       toast("Identity saved");
       return null;
     } catch (err) {
-      setError(err);
       return err;
     }
   }
 
-  async function handleToggleIdentityPin(label) {
+  async function handleToggleIdentityPin(id) {
     setIdentities((prev) =>
       prev.map((i) =>
-        i.label === label ? { ...i, is_favorite: !i.is_favorite } : i,
+        i.id === id ? { ...i, is_favorite: !i.is_favorite } : i,
       ),
     );
     try {
-      await invoke("toggle_identity_favorite_cmd", { label });
+      await invoke("toggle_identity_favorite_cmd", { id });
     } catch (err) {
       setIdentities((prev) =>
         prev.map((i) =>
-          i.label === label ? { ...i, is_favorite: !i.is_favorite } : i,
+          i.id === id ? { ...i, is_favorite: !i.is_favorite } : i,
         ),
       );
-      setError(err);
+      toast(err, "error");
     }
   }
 
-  async function handleSoftDeleteIdentity(label) {
-    setError("");
+  async function handleSoftDeleteIdentity(id) {
     try {
-      await invoke("soft_delete_identity_cmd", { label });
+      await invoke("soft_delete_identity_cmd", { id });
       await loadVaultData();
       toast("Moved to Trash");
     } catch (err) {
-      setError(err);
+      toast(err, "error");
     }
   }
 
-  async function handleRestoreIdentity(label) {
-    setError("");
+  async function handleRestoreIdentity(id) {
     try {
-      await invoke("restore_identity_cmd", { label });
+      await invoke("restore_identity_cmd", { id });
       await loadVaultData();
       toast("Identity restored");
     } catch (err) {
-      setError(err);
+      toast(err, "error");
     }
   }
 
-  function handlePermanentDeleteIdentityRequest(label) {
-    setConfirmingIdentityDelete(label);
+  function handlePermanentDeleteIdentityRequest(id) {
+    setConfirmingIdentityDelete(id);
   }
 
   async function confirmPermanentDeleteIdentity() {
-    setError("");
     try {
       await invoke("permanently_delete_identity_cmd", {
-        label: confirmingIdentityDelete,
+        id: confirmingIdentityDelete,
       });
       setConfirmingIdentityDelete(null);
       await loadVaultData();
       toast("Deleted permanently");
     } catch (err) {
-      setError(err);
+      toast(err, "error");
     }
+  }
+
+  function handleAutoLockChange(minutes) {
+    localStorage.setItem(AUTO_LOCK_KEY, String(minutes));
+    setAutoLockMinutes(minutes);
   }
 
   function handleLock() {
     invoke("lock_vault").catch(() => {});
     setEntries(null);
     setStats(null);
+    setNotes([]);
+    setCards([]);
+    setIdentities([]);
     setPassword("");
     setActiveView("vault");
     setError("");
+    setSearch("");
+    setShowAddModal(false);
+    setNewSite("");
+    setNewUsername("");
+    setNewEntryPassword("");
+    setEditingId(null);
+    setConfirmingDelete(null);
+    setConfirmingPermanentDelete(null);
+    setConfirmingNoteDelete(null);
+    setConfirmingCardDelete(null);
+    setConfirmingIdentityDelete(null);
   }
 
   if (vaultExists === null) {
@@ -537,9 +556,9 @@ function App() {
         newEntryPassword={newEntryPassword}
         setNewEntryPassword={setNewEntryPassword}
         showAddModal={showAddModal}
-        setShowAddModal={setShowAddModal}
-        editingSite={editingSite}
-        setEditingSite={setEditingSite}
+        setShowAddModal={handleShowAddModal}
+        editingId={editingId}
+        setEditingId={setEditingId}
         password={password}
         activeView={activeView}
         setActiveView={setActiveView}
@@ -548,7 +567,7 @@ function App() {
         confirmingPermanentDelete={confirmingPermanentDelete}
         setConfirmingPermanentDelete={setConfirmingPermanentDelete}
         autoLockMinutes={autoLockMinutes}
-        setAutoLockMinutes={setAutoLockMinutes}
+        setAutoLockMinutes={handleAutoLockChange}
         onAdd={handleAdd}
         onUpdate={handleUpdate}
         onDelete={handleDelete}
@@ -600,6 +619,7 @@ function App() {
         password={password}
         setPassword={setPassword}
         onCreate={handleCreate}
+        busy={busy}
         error={error}
       />
     );
@@ -610,6 +630,7 @@ function App() {
       password={password}
       setPassword={setPassword}
       onUnlock={handleUnlock}
+      busy={busy}
       error={error}
     />
   );

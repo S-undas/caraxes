@@ -11,6 +11,10 @@ fn vault_dir() -> Result<std::path::PathBuf, String> {
     Ok(dir)
 }
 
+fn trimmed(value: &str) -> String {
+    value.trim().to_string()
+}
+
 fn get_key(state: &State<AppState>) -> Result<[u8; 32], String> {
     state
         .key
@@ -31,25 +35,31 @@ fn vault_exists() -> bool {
 }
 
 #[tauri::command]
+fn vault_folder_cmd() -> Result<String, String> {
+    Ok(vault_dir()?.display().to_string())
+}
+
+#[tauri::command]
 fn init_vault(password: String, state: State<AppState>) -> Result<(), String> {
+    vault_core::check_master_password(&password)?;
     let dir = vault_dir()?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
 
     let salt = vault_core::generate_salt();
     let mut salt_path = dir.clone();
     salt_path.push("vault.salt");
-    vault_core::save_salt(&salt, salt_path.to_str().unwrap());
-
-    let hash = vault_core::hash_master_password(&password);
-    let mut hash_path = dir.clone();
-    hash_path.push("vault.hash");
-    std::fs::write(&hash_path, hash).map_err(|e| e.to_string())?;
+    vault_core::save_salt(&salt, salt_path.to_str().unwrap())?;
 
     let key = vault_core::derive_key(&password, &salt);
     let vault = vault_core::Vault::new();
     let mut vault_path = dir.clone();
     vault_path.push("vault.caraxes");
-    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
+
+    let hash = vault_core::hash_master_password(&password);
+    let mut hash_path = dir.clone();
+    hash_path.push("vault.hash");
+    vault_core::save_hash(&hash, hash_path.to_str().unwrap())?;
 
     *state.key.lock().map_err(|_| "internal error".to_string())? = Some(key);
     Ok(())
@@ -58,18 +68,23 @@ fn init_vault(password: String, state: State<AppState>) -> Result<(), String> {
 #[tauri::command]
 fn unlock_vault(password: String, state: State<AppState>) -> Result<(), String> {
     let dir = vault_dir()?;
+    vault_core::recover_password_change(&dir)?;
     let mut hash_path = dir.clone();
     hash_path.push("vault.hash");
     let stored_hash =
         std::fs::read_to_string(&hash_path).map_err(|_| "No vault found.".to_string())?;
-    if !vault_core::verify_master_password(&password, &stored_hash) {
+    if !vault_core::verify_master_password(&password, &stored_hash)? {
         return Err("Incorrect master password.".to_string());
     }
 
     let mut salt_path = dir.clone();
     salt_path.push("vault.salt");
-    let salt = vault_core::load_salt(salt_path.to_str().unwrap());
+    let salt = vault_core::load_salt(salt_path.to_str().unwrap())?;
     let key = vault_core::derive_key(&password, &salt);
+
+    let mut vault_path = dir.clone();
+    vault_path.push("vault.caraxes");
+    vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
 
     *state.key.lock().map_err(|_| "internal error".to_string())? = Some(key);
     Ok(())
@@ -88,7 +103,7 @@ fn get_vault_data(
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    let vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
     let stats = vault_core::compute_stats(&vault);
     Ok((
         vault.entries,
@@ -108,16 +123,14 @@ fn add_entry(
     entry_password: String,
     state: State<AppState>,
 ) -> Result<(), String> {
+    let site = trimmed(&site);
+    let username = trimmed(&username);
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
 
-    if vault
-        .entries
-        .iter()
-        .any(|e| !e.is_deleted && e.site.eq_ignore_ascii_case(&site))
-    {
+    if vault_core::site_taken(&vault, &site, 0) {
         return Err(format!("An entry for '{}' already exists.", site));
     }
 
@@ -126,86 +139,84 @@ fn add_entry(
         username,
         entry_password,
     ));
-    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
     Ok(())
 }
 
 #[tauri::command]
 fn update_entry_full(
-    site: String,
+    id: u64,
     new_username: String,
     new_password: String,
     state: State<AppState>,
 ) -> Result<(), String> {
+    let new_username = trimmed(&new_username);
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
 
-    match vault.entries.iter_mut().find(|e| e.site == site) {
+    match vault.entries.iter_mut().find(|e| e.id == id) {
         Some(entry) => {
             entry.username = new_username;
             entry.password = new_password;
-            vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+            vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
             Ok(())
         }
-        None => Err(format!("No entry found for site: {}", site)),
+        None => Err("Entry not found.".to_string()),
     }
 }
 
 #[tauri::command]
-fn soft_delete_cmd(site: String, state: State<AppState>) -> Result<(), String> {
+fn soft_delete_cmd(id: u64, state: State<AppState>) -> Result<(), String> {
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
-    if vault_core::soft_delete_entry(&mut vault, &site) {
-        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+    if vault_core::soft_delete_entry(&mut vault, id) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
         Ok(())
     } else {
-        Err(format!("No entry found for site: {}", site))
+        Err("Entry not found.".to_string())
     }
 }
 
 #[tauri::command]
-fn restore_cmd(site: String, state: State<AppState>) -> Result<(), String> {
+fn restore_cmd(id: u64, state: State<AppState>) -> Result<(), String> {
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
-    if vault_core::restore_entry(&mut vault, &site) {
-        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+    vault_core::restore_entry(&mut vault, id)?;
+    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn permanently_delete_cmd(id: u64, state: State<AppState>) -> Result<(), String> {
+    let key = get_key(&state)?;
+    let mut vault_path = vault_dir()?;
+    vault_path.push("vault.caraxes");
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+    if vault_core::permanently_delete_entry(&mut vault, id) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
         Ok(())
     } else {
-        Err(format!("No entry found for site: {}", site))
+        Err("Entry not found.".to_string())
     }
 }
 
 #[tauri::command]
-fn permanently_delete_cmd(site: String, state: State<AppState>) -> Result<(), String> {
+fn toggle_favorite_cmd(id: u64, state: State<AppState>) -> Result<(), String> {
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
-    if vault_core::permanently_delete_entry(&mut vault, &site) {
-        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+    if vault_core::toggle_favorite(&mut vault, id) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
         Ok(())
     } else {
-        Err(format!("No entry found for site: {}", site))
-    }
-}
-
-#[tauri::command]
-fn toggle_favorite_cmd(site: String, state: State<AppState>) -> Result<(), String> {
-    let key = get_key(&state)?;
-    let mut vault_path = vault_dir()?;
-    vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
-    if vault_core::toggle_favorite(&mut vault, &site) {
-        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
-        Ok(())
-    } else {
-        Err(format!("No entry found for site: {}", site))
+        Err("Entry not found.".to_string())
     }
 }
 
@@ -230,7 +241,7 @@ fn get_notes(state: State<AppState>) -> Result<Vec<vault_core::NoteEntry>, Strin
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    let vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
     Ok(vault.notes)
 }
 
@@ -241,38 +252,40 @@ fn add_note(
     category: String,
     state: State<AppState>,
 ) -> Result<(), String> {
+    let title = trimmed(&title);
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
 
     vault
         .notes
         .push(vault_core::NoteEntry::new(title, body, category));
-    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
     Ok(())
 }
 
 #[tauri::command]
 fn update_note(
-    original_title: String,
+    id: u64,
     title: String,
     body: String,
     category: String,
     state: State<AppState>,
 ) -> Result<(), String> {
+    let title = trimmed(&title);
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
 
-    match vault.notes.iter_mut().find(|n| n.title == original_title) {
+    match vault.notes.iter_mut().find(|n| n.id == id) {
         Some(note) => {
             note.title = title;
             note.body = body;
             note.category = category;
             note.updated_at = vault_core::now_timestamp();
-            vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+            vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
             Ok(())
         }
         None => Err("Note not found.".to_string()),
@@ -280,13 +293,13 @@ fn update_note(
 }
 
 #[tauri::command]
-fn toggle_note_favorite_cmd(title: String, state: State<AppState>) -> Result<(), String> {
+fn toggle_note_favorite_cmd(id: u64, state: State<AppState>) -> Result<(), String> {
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
-    if vault_core::toggle_note_favorite(&mut vault, &title) {
-        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+    if vault_core::toggle_note_favorite(&mut vault, id) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
         Ok(())
     } else {
         Err("Note not found.".to_string())
@@ -294,13 +307,13 @@ fn toggle_note_favorite_cmd(title: String, state: State<AppState>) -> Result<(),
 }
 
 #[tauri::command]
-fn soft_delete_note_cmd(title: String, state: State<AppState>) -> Result<(), String> {
+fn soft_delete_note_cmd(id: u64, state: State<AppState>) -> Result<(), String> {
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
-    if vault_core::soft_delete_note(&mut vault, &title) {
-        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+    if vault_core::soft_delete_note(&mut vault, id) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
         Ok(())
     } else {
         Err("Note not found.".to_string())
@@ -308,13 +321,13 @@ fn soft_delete_note_cmd(title: String, state: State<AppState>) -> Result<(), Str
 }
 
 #[tauri::command]
-fn restore_note_cmd(title: String, state: State<AppState>) -> Result<(), String> {
+fn restore_note_cmd(id: u64, state: State<AppState>) -> Result<(), String> {
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
-    if vault_core::restore_note(&mut vault, &title) {
-        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+    if vault_core::restore_note(&mut vault, id) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
         Ok(())
     } else {
         Err("Note not found.".to_string())
@@ -322,13 +335,13 @@ fn restore_note_cmd(title: String, state: State<AppState>) -> Result<(), String>
 }
 
 #[tauri::command]
-fn permanently_delete_note_cmd(title: String, state: State<AppState>) -> Result<(), String> {
+fn permanently_delete_note_cmd(id: u64, state: State<AppState>) -> Result<(), String> {
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
-    if vault_core::permanently_delete_note(&mut vault, &title) {
-        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+    if vault_core::permanently_delete_note(&mut vault, id) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
         Ok(())
     } else {
         Err("Note not found.".to_string())
@@ -352,7 +365,7 @@ fn get_cards(state: State<AppState>) -> Result<Vec<vault_core::CardEntry>, Strin
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    let vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
     Ok(vault.cards)
 }
 
@@ -367,16 +380,18 @@ fn add_card(
     theme: String,
     state: State<AppState>,
 ) -> Result<(), String> {
+    let card_number = trimmed(&card_number);
+    let cardholder_name = trimmed(&cardholder_name);
+    let expiry = trimmed(&expiry);
+    let cvv = trimmed(&cvv);
+    let nickname = trimmed(&nickname);
+    let issuer = trimmed(&issuer);
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
 
-    if vault
-        .cards
-        .iter()
-        .any(|c| !c.is_deleted && c.nickname.eq_ignore_ascii_case(&nickname))
-    {
+    if vault_core::card_name_taken(&vault, &nickname, 0) {
         return Err(format!("A card named '{}' already exists.", nickname));
     }
 
@@ -389,13 +404,13 @@ fn add_card(
         issuer,
         theme,
     ));
-    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
     Ok(())
 }
 
 #[tauri::command]
 fn update_card(
-    original_nickname: String,
+    id: u64,
     card_number: String,
     cardholder_name: String,
     expiry: String,
@@ -405,16 +420,26 @@ fn update_card(
     theme: String,
     state: State<AppState>,
 ) -> Result<(), String> {
+    let card_number = trimmed(&card_number);
+    let cardholder_name = trimmed(&cardholder_name);
+    let expiry = trimmed(&expiry);
+    let cvv = trimmed(&cvv);
+    let nickname = trimmed(&nickname);
+    let issuer = trimmed(&issuer);
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
 
-    match vault
+    let renamed = vault
         .cards
-        .iter_mut()
-        .find(|c| c.nickname == original_nickname)
-    {
+        .iter()
+        .any(|c| c.id == id && !c.nickname.eq_ignore_ascii_case(&nickname));
+    if renamed && vault_core::card_name_taken(&vault, &nickname, id) {
+        return Err(format!("A card named '{}' already exists.", nickname));
+    }
+
+    match vault.cards.iter_mut().find(|c| c.id == id) {
         Some(card) => {
             card.card_number = card_number;
             card.cardholder_name = cardholder_name;
@@ -424,7 +449,7 @@ fn update_card(
             card.issuer = issuer;
             card.theme = theme;
             card.updated_at = vault_core::now_timestamp();
-            vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+            vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
             Ok(())
         }
         None => Err("Card not found.".to_string()),
@@ -432,13 +457,13 @@ fn update_card(
 }
 
 #[tauri::command]
-fn toggle_card_favorite_cmd(nickname: String, state: State<AppState>) -> Result<(), String> {
+fn toggle_card_favorite_cmd(id: u64, state: State<AppState>) -> Result<(), String> {
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
-    if vault_core::toggle_card_favorite(&mut vault, &nickname) {
-        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+    if vault_core::toggle_card_favorite(&mut vault, id) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
         Ok(())
     } else {
         Err("Card not found.".to_string())
@@ -446,13 +471,13 @@ fn toggle_card_favorite_cmd(nickname: String, state: State<AppState>) -> Result<
 }
 
 #[tauri::command]
-fn soft_delete_card_cmd(nickname: String, state: State<AppState>) -> Result<(), String> {
+fn soft_delete_card_cmd(id: u64, state: State<AppState>) -> Result<(), String> {
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
-    if vault_core::soft_delete_card(&mut vault, &nickname) {
-        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+    if vault_core::soft_delete_card(&mut vault, id) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
         Ok(())
     } else {
         Err("Card not found.".to_string())
@@ -460,27 +485,24 @@ fn soft_delete_card_cmd(nickname: String, state: State<AppState>) -> Result<(), 
 }
 
 #[tauri::command]
-fn restore_card_cmd(nickname: String, state: State<AppState>) -> Result<(), String> {
+fn restore_card_cmd(id: u64, state: State<AppState>) -> Result<(), String> {
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
-    if vault_core::restore_card(&mut vault, &nickname) {
-        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
-        Ok(())
-    } else {
-        Err("Card not found.".to_string())
-    }
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+    vault_core::restore_card(&mut vault, id)?;
+    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
+    Ok(())
 }
 
 #[tauri::command]
-fn permanently_delete_card_cmd(nickname: String, state: State<AppState>) -> Result<(), String> {
+fn permanently_delete_card_cmd(id: u64, state: State<AppState>) -> Result<(), String> {
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
-    if vault_core::permanently_delete_card(&mut vault, &nickname) {
-        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+    if vault_core::permanently_delete_card(&mut vault, id) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
         Ok(())
     } else {
         Err("Card not found.".to_string())
@@ -492,7 +514,7 @@ fn get_identities(state: State<AppState>) -> Result<Vec<vault_core::IdentityEntr
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    let vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
     Ok(vault.identities)
 }
 
@@ -508,16 +530,17 @@ fn add_identity(
     field4_value: String,
     state: State<AppState>,
 ) -> Result<(), String> {
+    let label = trimmed(&label);
+    let full_name = trimmed(&full_name);
+    let field2_value = trimmed(&field2_value);
+    let field3_value = trimmed(&field3_value);
+    let field4_value = trimmed(&field4_value);
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
 
-    if vault
-        .identities
-        .iter()
-        .any(|i| !i.is_deleted && i.label.eq_ignore_ascii_case(&label))
-    {
+    if vault_core::identity_name_taken(&vault, &label, 0) {
         return Err(format!("An identity named '{}' already exists.", label));
     }
 
@@ -531,13 +554,13 @@ fn add_identity(
         field4_label,
         field4_value,
     ));
-    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
     Ok(())
 }
 
 #[tauri::command]
 fn update_identity(
-    original_label: String,
+    id: u64,
     label: String,
     full_name: String,
     field2_label: String,
@@ -548,16 +571,25 @@ fn update_identity(
     field4_value: String,
     state: State<AppState>,
 ) -> Result<(), String> {
+    let label = trimmed(&label);
+    let full_name = trimmed(&full_name);
+    let field2_value = trimmed(&field2_value);
+    let field3_value = trimmed(&field3_value);
+    let field4_value = trimmed(&field4_value);
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
 
-    match vault
+    let renamed = vault
         .identities
-        .iter_mut()
-        .find(|i| i.label == original_label)
-    {
+        .iter()
+        .any(|i| i.id == id && !i.label.eq_ignore_ascii_case(&label));
+    if renamed && vault_core::identity_name_taken(&vault, &label, id) {
+        return Err(format!("An identity named '{}' already exists.", label));
+    }
+
+    match vault.identities.iter_mut().find(|i| i.id == id) {
         Some(identity) => {
             identity.label = label;
             identity.full_name = full_name;
@@ -568,7 +600,7 @@ fn update_identity(
             identity.field4_label = field4_label;
             identity.field4_value = field4_value;
             identity.updated_at = vault_core::now_timestamp();
-            vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+            vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
             Ok(())
         }
         None => Err("Identity not found.".to_string()),
@@ -576,13 +608,13 @@ fn update_identity(
 }
 
 #[tauri::command]
-fn toggle_identity_favorite_cmd(label: String, state: State<AppState>) -> Result<(), String> {
+fn toggle_identity_favorite_cmd(id: u64, state: State<AppState>) -> Result<(), String> {
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
-    if vault_core::toggle_identity_favorite(&mut vault, &label) {
-        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+    if vault_core::toggle_identity_favorite(&mut vault, id) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
         Ok(())
     } else {
         Err("Identity not found.".to_string())
@@ -590,13 +622,13 @@ fn toggle_identity_favorite_cmd(label: String, state: State<AppState>) -> Result
 }
 
 #[tauri::command]
-fn soft_delete_identity_cmd(label: String, state: State<AppState>) -> Result<(), String> {
+fn soft_delete_identity_cmd(id: u64, state: State<AppState>) -> Result<(), String> {
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
-    if vault_core::soft_delete_identity(&mut vault, &label) {
-        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+    if vault_core::soft_delete_identity(&mut vault, id) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
         Ok(())
     } else {
         Err("Identity not found.".to_string())
@@ -604,27 +636,24 @@ fn soft_delete_identity_cmd(label: String, state: State<AppState>) -> Result<(),
 }
 
 #[tauri::command]
-fn restore_identity_cmd(label: String, state: State<AppState>) -> Result<(), String> {
+fn restore_identity_cmd(id: u64, state: State<AppState>) -> Result<(), String> {
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
-    if vault_core::restore_identity(&mut vault, &label) {
-        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
-        Ok(())
-    } else {
-        Err("Identity not found.".to_string())
-    }
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+    vault_core::restore_identity(&mut vault, id)?;
+    vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
+    Ok(())
 }
 
 #[tauri::command]
-fn permanently_delete_identity_cmd(label: String, state: State<AppState>) -> Result<(), String> {
+fn permanently_delete_identity_cmd(id: u64, state: State<AppState>) -> Result<(), String> {
     let key = get_key(&state)?;
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
-    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap());
-    if vault_core::permanently_delete_identity(&mut vault, &label) {
-        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap());
+    let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+    if vault_core::permanently_delete_identity(&mut vault, id) {
+        vault_core::save_vault(&vault, &key, vault_path.to_str().unwrap())?;
         Ok(())
     } else {
         Err("Identity not found.".to_string())
@@ -639,6 +668,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             vault_exists,
+            vault_folder_cmd,
             init_vault,
             unlock_vault,
             lock_vault,

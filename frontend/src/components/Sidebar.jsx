@@ -10,6 +10,7 @@ import {
   Lock,
 } from "lucide-react";
 import brandMark from "../assets/brand-mark.png";
+import useDiscardGuard from "./useDiscardGuard";
 
 const PRIMARY = [
   { label: "Vault", key: "vault", icon: Shield, count: "vault" },
@@ -45,6 +46,8 @@ function NavItem({ item, active, count, onSelect }) {
 }
 
 function Sidebar({ activeView, setActiveView, counts, onLock, autoLockMinutes }) {
+  const [guard, discardModal] = useDiscardGuard();
+
   useEffect(() => {
     function onKey(e) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "l") {
@@ -63,7 +66,7 @@ function Sidebar({ activeView, setActiveView, counts, onLock, autoLockMinutes })
         item={item}
         active={activeView === item.key}
         count={item.count ? counts[item.count] : undefined}
-        onSelect={setActiveView}
+        onSelect={(key) => guard(() => setActiveView(key))}
       />
     ));
 
@@ -113,6 +116,8 @@ function Sidebar({ activeView, setActiveView, counts, onLock, autoLockMinutes })
           ? "Auto-lock is off"
           : `Auto-locks after ${autoLockMinutes} min idle`}
       </div>
+
+      {discardModal}
     </aside>
   );
 }

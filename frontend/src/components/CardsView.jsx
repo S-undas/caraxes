@@ -7,6 +7,7 @@ import SegmentedTabs from "./ui/SegmentedTabs";
 import EmptyState from "./ui/EmptyState";
 import CardTile from "./CardTile";
 import CardDetailPanel from "./CardDetailPanel";
+import useDiscardGuard from "./useDiscardGuard";
 
 function CardsView({
   cards,
@@ -20,6 +21,7 @@ function CardsView({
   const [tab, setTab] = useState("all");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(undefined);
+  const [guard, discardModal] = useDiscardGuard();
 
   const activeCards = cards.filter((c) => !c.is_deleted);
   const counts = {
@@ -35,26 +37,29 @@ function CardsView({
     visibleCards = visibleCards.filter(
       (c) =>
         c.nickname.toLowerCase().includes(query) ||
-        c.cardholder_name.toLowerCase().includes(query),
+        c.cardholder_name.toLowerCase().includes(query) ||
+        c.issuer.toLowerCase().includes(query),
     );
   }
 
   const selectedCard =
-    typeof selected === "string"
-      ? cards.find((c) => c.nickname === selected)
-      : null;
+    typeof selected === "number" ? cards.find((c) => c.id === selected) : null;
   const panelOpen = selected === null || !!selectedCard;
 
-  async function handleSave(originalNickname, ...fields) {
-    const error = originalNickname
-      ? await onUpdateCard(originalNickname, ...fields)
+  async function handleSave(originalId, ...fields) {
+    const error = originalId
+      ? await onUpdateCard(originalId, ...fields)
       : await onAddCard(...fields);
     if (!error) setSelected(undefined);
     return error;
   }
 
   const addButton = (
-    <Button icon={Plus} collapse onClick={() => setSelected(null)}>
+    <Button
+      icon={Plus}
+      collapse
+      onClick={() => guard(() => setSelected(null))}
+    >
       Add card
     </Button>
   );
@@ -132,17 +137,19 @@ function CardsView({
           <div className="cx-cards">
             {visibleCards.map((card) => (
               <CardTile
-                key={card.nickname}
+                key={card.id}
                 card={card}
                 inTrash={tab === "trash"}
                 onOpen={
-                  tab === "trash" ? undefined : () => setSelected(card.nickname)
+                  tab === "trash"
+                    ? undefined
+                    : () => guard(() => setSelected(card.id))
                 }
                 onTogglePin={
-                  tab === "trash" ? undefined : () => onTogglePin(card.nickname)
+                  tab === "trash" ? undefined : () => onTogglePin(card.id)
                 }
-                onRestore={() => onRestore(card.nickname)}
-                onDeleteRequest={() => onPermanentDeleteRequest(card.nickname)}
+                onRestore={() => onRestore(card.id)}
+                onDeleteRequest={() => onPermanentDeleteRequest(card.id)}
               />
             ))}
           </div>
@@ -150,15 +157,20 @@ function CardsView({
 
         {panelOpen && (
           <CardDetailPanel
-            key={selectedCard ? selectedCard.nickname : "new"}
+            key={selectedCard ? selectedCard.id : "new"}
             card={selectedCard}
-            onClose={() => setSelected(undefined)}
+            onClose={() => guard(() => setSelected(undefined))}
             onSave={handleSave}
             onTogglePin={onTogglePin}
-            onDeleteRequest={onSoftDelete}
+            onDeleteRequest={(id) => {
+              onSoftDelete(id);
+              setSelected(undefined);
+            }}
           />
         )}
       </div>
+
+      {discardModal}
     </div>
   );
 }

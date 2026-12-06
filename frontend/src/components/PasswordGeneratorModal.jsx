@@ -70,6 +70,7 @@ function PasswordGeneratorModal({ isOpen, onClose, onUsePassword }) {
             Cancel
           </Button>
           <Button
+            disabled={!generated}
             onClick={() => {
               onUsePassword(generated);
               onClose();
@@ -110,13 +111,21 @@ function PasswordGeneratorModal({ isOpen, onClose, onUsePassword }) {
           label="Generate another"
           onClick={() => setRefreshCount((n) => n + 1)}
         />
-        <IconButton small icon={Copy} label="Copy password" onClick={handleCopy} />
+        <IconButton
+          small
+          icon={Copy}
+          label="Copy password"
+          disabled={!generated}
+          onClick={handleCopy}
+        />
       </div>
 
       <StrengthBar password={generated} />
 
       <p className="cx-gen__tip">
-        Tip: Use at least 16 characters for maximum security.
+        {generated
+          ? "Tip: Use at least 16 characters for maximum security."
+          : "Select at least one character type."}
       </p>
     </Modal>
   );

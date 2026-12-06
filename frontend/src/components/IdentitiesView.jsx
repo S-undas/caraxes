@@ -7,6 +7,7 @@ import SegmentedTabs from "./ui/SegmentedTabs";
 import EmptyState from "./ui/EmptyState";
 import IdentityCard from "./IdentityCard";
 import IdentityDetailPanel from "./IdentityDetailPanel";
+import useDiscardGuard from "./useDiscardGuard";
 
 function IdentitiesView({
   identities,
@@ -20,6 +21,7 @@ function IdentitiesView({
   const [tab, setTab] = useState("all");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(undefined);
+  const [guard, discardModal] = useDiscardGuard();
 
   const activeIdentities = identities.filter((i) => !i.is_deleted);
   const counts = {
@@ -32,29 +34,33 @@ function IdentitiesView({
   if (tab === "pinned") visible = visible.filter((i) => i.is_favorite);
   if (search) {
     const query = search.toLowerCase();
-    visible = visible.filter(
-      (i) =>
-        i.label.toLowerCase().includes(query) ||
-        i.full_name.toLowerCase().includes(query),
+    visible = visible.filter((i) =>
+      [i.label, i.full_name, i.field2_value, i.field3_value, i.field4_value].some(
+        (value) => value?.toLowerCase().includes(query),
+      ),
     );
   }
 
   const selectedIdentity =
-    typeof selected === "string"
-      ? identities.find((i) => i.label === selected)
+    typeof selected === "number"
+      ? identities.find((i) => i.id === selected)
       : null;
   const panelOpen = selected === null || !!selectedIdentity;
 
-  async function handleSave(originalLabel, label, fullName, fields) {
-    const error = originalLabel
-      ? await onUpdateIdentity(originalLabel, label, fullName, fields)
+  async function handleSave(originalId, label, fullName, fields) {
+    const error = originalId
+      ? await onUpdateIdentity(originalId, label, fullName, fields)
       : await onAddIdentity(label, fullName, fields);
     if (!error) setSelected(undefined);
     return error;
   }
 
   const addButton = (
-    <Button icon={Plus} collapse onClick={() => setSelected(null)}>
+    <Button
+      icon={Plus}
+      collapse
+      onClick={() => guard(() => setSelected(null))}
+    >
       Add identity
     </Button>
   );
@@ -132,15 +138,17 @@ function IdentitiesView({
           <div className="cx-idents">
             {visible.map((identity) => (
               <IdentityCard
-                key={identity.label}
+                key={identity.id}
                 identity={identity}
                 inTrash={tab === "trash"}
                 onOpen={
-                  tab === "trash" ? undefined : () => setSelected(identity.label)
+                  tab === "trash"
+                    ? undefined
+                    : () => guard(() => setSelected(identity.id))
                 }
-                onTogglePin={() => onTogglePin(identity.label)}
-                onRestore={() => onRestore(identity.label)}
-                onDeleteRequest={() => onPermanentDeleteRequest(identity.label)}
+                onTogglePin={() => onTogglePin(identity.id)}
+                onRestore={() => onRestore(identity.id)}
+                onDeleteRequest={() => onPermanentDeleteRequest(identity.id)}
               />
             ))}
           </div>
@@ -148,15 +156,20 @@ function IdentitiesView({
 
         {panelOpen && (
           <IdentityDetailPanel
-            key={selectedIdentity ? selectedIdentity.label : "new"}
+            key={selectedIdentity ? selectedIdentity.id : "new"}
             identity={selectedIdentity}
-            onClose={() => setSelected(undefined)}
+            onClose={() => guard(() => setSelected(undefined))}
             onSave={handleSave}
             onTogglePin={onTogglePin}
-            onDeleteRequest={onSoftDelete}
+            onDeleteRequest={(id) => {
+              onSoftDelete(id);
+              setSelected(undefined);
+            }}
           />
         )}
       </div>
+
+      {discardModal}
     </div>
   );
 }

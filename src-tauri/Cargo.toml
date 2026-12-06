@@ -1,10 +1,10 @@
 [package]
 name = "app"
 version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
-license = ""
-repository = ""
+description = "Caraxes, a local, encrypted password manager"
+authors = ["S-undas"]
+license = "MIT"
+repository = "https://github.com/S-undas/caraxes"
 edition = "2021"
 rust-version = "1.77.2"
 

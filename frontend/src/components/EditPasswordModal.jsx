@@ -25,7 +25,7 @@ function EditPasswordDialog({ onClose, entry, onSaved, onDeleteRequest }) {
     setError("");
     try {
       await invoke("update_entry_full", {
-        site: entry.site,
+        id: entry.id,
         newUsername: editedUsername,
         newPassword: editedPassword,
       });
@@ -70,7 +70,7 @@ function EditPasswordDialog({ onClose, entry, onSaved, onDeleteRequest }) {
             icon={Trash2}
             className="cx-modal__delete"
             onClick={() => {
-              onDeleteRequest(entry.site);
+              onDeleteRequest(entry.id);
               onClose();
             }}
           >
@@ -122,7 +122,7 @@ function EditPasswordDialog({ onClose, entry, onSaved, onDeleteRequest }) {
 
 function EditPasswordModal({ isOpen, entry, ...props }) {
   if (!isOpen || !entry) return null;
-  return <EditPasswordDialog key={entry.site} entry={entry} {...props} />;
+  return <EditPasswordDialog key={entry.id} entry={entry} {...props} />;
 }
 
 export default EditPasswordModal;

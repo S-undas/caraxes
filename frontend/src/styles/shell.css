@@ -19,6 +19,7 @@
   background: var(--surface-1);
   border-right: 1px solid var(--line);
   overflow-y: auto;
+  overscroll-behavior: none;
 }
 .cx-brand {
   display: flex;
@@ -189,6 +190,7 @@
   height: 100vh;
   overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: none;
   background:
     radial-gradient(900px 380px at 12% -8%, rgba(151, 35, 20, 0.16), transparent 70%),
     radial-gradient(700px 300px at 100% 0, rgba(212, 175, 122, 0.05), transparent 70%),

@@ -34,7 +34,7 @@ function EntryCard({ entry, onToggleFavorite, onEdit }) {
           active={entry.is_favorite}
           fillActive
           aria-pressed={entry.is_favorite}
-          onClick={() => onToggleFavorite(entry.site)}
+          onClick={() => onToggleFavorite(entry.id)}
         />
       </div>
 
@@ -72,7 +72,7 @@ function EntryCard({ entry, onToggleFavorite, onEdit }) {
         <IconButton
           icon={Pencil}
           label="Edit"
-          onClick={() => onEdit(entry.site)}
+          onClick={() => onEdit(entry.id)}
         />
       </div>
     </article>

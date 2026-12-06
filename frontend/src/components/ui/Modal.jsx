@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import IconButton from "./IconButton";
 
@@ -68,7 +69,7 @@ function Modal({
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div
       className="cx-overlay"
       onMouseDown={(e) => {
@@ -107,7 +108,8 @@ function Modal({
         <div className="cx-modal__body">{children}</div>
         {footer && <div className="cx-modal__foot">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

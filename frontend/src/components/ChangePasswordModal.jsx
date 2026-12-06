@@ -20,7 +20,7 @@ function ChangePasswordModal({ isOpen, onClose, onChanged }) {
       setError("Current password is required.");
       return;
     }
-    if (!checks.hasMinLength || !checks.hasNumberAndSymbol) {
+    if (!checks.hasMinLength || !checks.hasLetterNumberSymbol) {
       setError("New password must meet all requirements.");
       return;
     }
@@ -49,6 +49,10 @@ function ChangePasswordModal({ isOpen, onClose, onChanged }) {
     onClose();
   }
 
+  function submitOnEnter(e) {
+    if (e.key === "Enter") handleSaveClick();
+  }
+
   return (
     <Modal
       isOpen={isOpen}
@@ -70,6 +74,7 @@ function ChangePasswordModal({ isOpen, onClose, onChanged }) {
           label="Current password"
           value={oldPassword}
           onChange={(e) => setOldPassword(e.target.value)}
+          onKeyDown={submitOnEnter}
           data-autofocus
         />
 
@@ -77,13 +82,14 @@ function ChangePasswordModal({ isOpen, onClose, onChanged }) {
           label="New password"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
+          onKeyDown={submitOnEnter}
         />
 
         <PasswordField
           label="Confirm new password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && handleSaveClick()}
+          onKeyDown={submitOnEnter}
         />
 
         <PasswordChecklist checks={checks} />

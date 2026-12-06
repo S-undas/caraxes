@@ -44,7 +44,7 @@ function FavoritesView({ entries, onUpdate, onToggleFavorite }) {
       <div className="cx-grid">
         {favoriteEntries.map((entry) => (
           <EntryCard
-            key={entry.site}
+            key={entry.id}
             entry={entry}
             onToggleFavorite={onToggleFavorite}
             onEdit={onUpdate}

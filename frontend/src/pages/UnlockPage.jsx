@@ -3,7 +3,7 @@ import AuthCard from "../components/AuthCard";
 import Button from "../components/ui/Button";
 import PasswordField from "../components/ui/PasswordField";
 
-function UnlockPage({ password, setPassword, onUnlock, error }) {
+function UnlockPage({ password, setPassword, onUnlock, busy, error }) {
   return (
     <AuthCard title="Unlock your vault">
       <div className="cx-authcard__body">
@@ -11,7 +11,7 @@ function UnlockPage({ password, setPassword, onUnlock, error }) {
           label="Master password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && onUnlock()}
+          onKeyDown={(e) => e.key === "Enter" && !busy && onUnlock()}
           autoFocus
         />
 
@@ -21,8 +21,8 @@ function UnlockPage({ password, setPassword, onUnlock, error }) {
           </p>
         )}
 
-        <Button block onClick={onUnlock}>
-          Unlock
+        <Button block onClick={onUnlock} disabled={busy}>
+          {busy ? "Unlocking…" : "Unlock"}
         </Button>
 
         <p className="cx-authcard__note">

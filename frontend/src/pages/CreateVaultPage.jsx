@@ -6,12 +6,15 @@ import PasswordChecklist from "../components/ui/PasswordChecklist";
 import StrengthBar from "../components/ui/StrengthBar";
 import { getPasswordChecks } from "../utils/passwordRules";
 
-function CreateVaultPage({ password, setPassword, onCreate, error }) {
+function CreateVaultPage({ password, setPassword, onCreate, busy, error }) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [validationMessage, setValidationMessage] = useState("");
 
   const checks = getPasswordChecks(password, confirmPassword);
-  const canCreate = checks.hasMinLength && checks.passwordsMatch;
+  const canCreate =
+    checks.hasMinLength &&
+    checks.hasLetterNumberSymbol &&
+    checks.passwordsMatch;
 
   function handleCreateClick() {
     if (!canCreate) {
@@ -41,7 +44,7 @@ function CreateVaultPage({ password, setPassword, onCreate, error }) {
           label="Confirm master password"
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && handleCreateClick()}
+          onKeyDown={(e) => e.key === "Enter" && !busy && handleCreateClick()}
         />
 
         <PasswordChecklist checks={checks} />
@@ -52,8 +55,8 @@ function CreateVaultPage({ password, setPassword, onCreate, error }) {
           </p>
         )}
 
-        <Button block onClick={handleCreateClick}>
-          Create vault
+        <Button block onClick={handleCreateClick} disabled={busy}>
+          {busy ? "Creating…" : "Create vault"}
         </Button>
       </div>
     </AuthCard>

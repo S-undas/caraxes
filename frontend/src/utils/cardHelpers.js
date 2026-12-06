@@ -172,8 +172,34 @@ export function detectNetwork(cardNumber) {
 }
 
 export function formatCardNumber(value) {
-  const digits = value.replace(/\D/g, "").slice(0, 16);
-  return digits.match(/.{1,4}/g)?.join(" ") || digits;
+  const digits = value.replace(/\D/g, "");
+  if (detectNetwork(digits) === "AMEX") {
+    return [digits.slice(0, 4), digits.slice(4, 10), digits.slice(10, 15)]
+      .filter(Boolean)
+      .join(" ");
+  }
+  const capped = digits.slice(0, 19);
+  return capped.match(/.{1,4}/g)?.join(" ") || capped;
+}
+
+export function validateCard({ cardNumber, expiry, cvv }) {
+  const digits = cardNumber.replace(/\D/g, "");
+  const isAmex = detectNetwork(digits) === "AMEX";
+
+  if (isAmex ? digits.length !== 15 : digits.length < 13) {
+    return isAmex
+      ? "American Express numbers have 15 digits."
+      : "Card number must be 13 to 19 digits.";
+  }
+  if (expiry && !/^(0[1-9]|1[0-2]) \/ \d{2}$/.test(expiry)) {
+    return "Enter the expiry as MM / YY, with a month from 01 to 12.";
+  }
+  if (cvv && cvv.length !== (isAmex ? 4 : 3)) {
+    return isAmex
+      ? "American Express security codes have 4 digits."
+      : "The CVV must be 3 digits.";
+  }
+  return "";
 }
 
 export function maskCardNumber(cardNumber) {

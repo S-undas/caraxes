@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import Sidebar from "../components/Sidebar";
 import VaultView from "../components/VaultView";
 import FavoritesView from "../components/FavoritesView";
@@ -8,6 +9,7 @@ import EditPasswordModal from "../components/EditPasswordModal";
 import SecureNotesView from "../components/SecureNotesView";
 import CardsView from "../components/CardsView";
 import IdentitiesView from "../components/IdentitiesView";
+import { DirtyContext } from "../components/ui/dirtyContext";
 
 function MainAppPage({
   entries,
@@ -22,8 +24,8 @@ function MainAppPage({
   setNewEntryPassword,
   showAddModal,
   setShowAddModal,
-  editingSite,
-  setEditingSite,
+  editingId,
+  setEditingId,
   activeView,
   setActiveView,
   confirmingDelete,
@@ -74,7 +76,16 @@ function MainAppPage({
   setConfirmingIdentityDelete,
   onConfirmPermanentDeleteIdentity,
 }) {
-  const editingEntry = entries.find((e) => e.site === editingSite) || null;
+  const [dirty, setDirty] = useState(false);
+  const mainRef = useRef(null);
+  const editingEntry = entries.find((e) => e.id === editingId) || null;
+
+  function handleNavigate(view) {
+    if (view === activeView) return;
+    setSearch("");
+    setActiveView(view);
+    mainRef.current?.scrollTo(0, 0);
+  }
 
   const counts = {
     vault: entries.filter((e) => !e.is_deleted).length,
@@ -86,150 +97,152 @@ function MainAppPage({
   };
 
   return (
-    <div className="cx-shell">
-      <Sidebar
-        activeView={activeView}
-        setActiveView={setActiveView}
-        counts={counts}
-        onLock={onLock}
-        autoLockMinutes={autoLockMinutes}
-      />
-      <main className="cx-main">
-        {activeView === "vault" && (
-          <VaultView
-            entries={entries}
-            stats={stats}
-            search={search}
-            setSearch={setSearch}
-            newSite={newSite}
-            setNewSite={setNewSite}
-            newUsername={newUsername}
-            setNewUsername={setNewUsername}
-            newEntryPassword={newEntryPassword}
-            setNewEntryPassword={setNewEntryPassword}
-            showAddModal={showAddModal}
-            setShowAddModal={setShowAddModal}
-            onAdd={onAdd}
-            onUpdate={onUpdate}
-            onToggleFavorite={onToggleFavorite}
-            error={error}
-          />
-        )}
+    <DirtyContext.Provider value={{ dirty, setDirty }}>
+      <div className="cx-shell">
+        <Sidebar
+          activeView={activeView}
+          setActiveView={handleNavigate}
+          counts={counts}
+          onLock={onLock}
+          autoLockMinutes={autoLockMinutes}
+        />
+        <main className="cx-main" ref={mainRef}>
+          {activeView === "vault" && (
+            <VaultView
+              entries={entries}
+              stats={stats}
+              search={search}
+              setSearch={setSearch}
+              newSite={newSite}
+              setNewSite={setNewSite}
+              newUsername={newUsername}
+              setNewUsername={setNewUsername}
+              newEntryPassword={newEntryPassword}
+              setNewEntryPassword={setNewEntryPassword}
+              showAddModal={showAddModal}
+              setShowAddModal={setShowAddModal}
+              onAdd={onAdd}
+              onUpdate={onUpdate}
+              onToggleFavorite={onToggleFavorite}
+              error={error}
+            />
+          )}
 
-        {activeView === "notes" && (
-          <SecureNotesView
-            notes={notes}
-            onAddNote={onAddNote}
-            onUpdateNote={onUpdateNote}
-            onTogglePin={onToggleNotePin}
-            onSoftDelete={onSoftDeleteNote}
-            onRestore={onRestoreNote}
-            onPermanentDeleteRequest={onPermanentDeleteNoteRequest}
-          />
-        )}
+          {activeView === "notes" && (
+            <SecureNotesView
+              notes={notes}
+              onAddNote={onAddNote}
+              onUpdateNote={onUpdateNote}
+              onTogglePin={onToggleNotePin}
+              onSoftDelete={onSoftDeleteNote}
+              onRestore={onRestoreNote}
+              onPermanentDeleteRequest={onPermanentDeleteNoteRequest}
+            />
+          )}
 
-        {activeView === "cards" && (
-          <CardsView
-            cards={cards}
-            onAddCard={onAddCard}
-            onUpdateCard={onUpdateCard}
-            onTogglePin={onToggleCardPin}
-            onSoftDelete={onSoftDeleteCard}
-            onRestore={onRestoreCard}
-            onPermanentDeleteRequest={onPermanentDeleteCardRequest}
-          />
-        )}
+          {activeView === "cards" && (
+            <CardsView
+              cards={cards}
+              onAddCard={onAddCard}
+              onUpdateCard={onUpdateCard}
+              onTogglePin={onToggleCardPin}
+              onSoftDelete={onSoftDeleteCard}
+              onRestore={onRestoreCard}
+              onPermanentDeleteRequest={onPermanentDeleteCardRequest}
+            />
+          )}
 
-        {activeView === "identities" && (
-          <IdentitiesView
-            identities={identities}
-            onAddIdentity={onAddIdentity}
-            onUpdateIdentity={onUpdateIdentity}
-            onTogglePin={onToggleIdentityPin}
-            onSoftDelete={onSoftDeleteIdentity}
-            onRestore={onRestoreIdentity}
-            onPermanentDeleteRequest={onPermanentDeleteIdentityRequest}
-          />
-        )}
+          {activeView === "identities" && (
+            <IdentitiesView
+              identities={identities}
+              onAddIdentity={onAddIdentity}
+              onUpdateIdentity={onUpdateIdentity}
+              onTogglePin={onToggleIdentityPin}
+              onSoftDelete={onSoftDeleteIdentity}
+              onRestore={onRestoreIdentity}
+              onPermanentDeleteRequest={onPermanentDeleteIdentityRequest}
+            />
+          )}
 
-        {activeView === "favorites" && (
-          <FavoritesView
-            entries={entries}
-            onUpdate={onUpdate}
-            onToggleFavorite={onToggleFavorite}
-          />
-        )}
+          {activeView === "favorites" && (
+            <FavoritesView
+              entries={entries}
+              onUpdate={onUpdate}
+              onToggleFavorite={onToggleFavorite}
+            />
+          )}
 
-        {activeView === "trash" && (
-          <TrashView
-            entries={entries}
-            onRestore={onRestore}
-            onPermanentDelete={onPermanentDelete}
-          />
-        )}
+          {activeView === "trash" && (
+            <TrashView
+              entries={entries}
+              onRestore={onRestore}
+              onPermanentDelete={onPermanentDelete}
+            />
+          )}
 
-        {activeView === "settings" && (
-          <SettingsView
-            onLock={onLock}
-            autoLockMinutes={autoLockMinutes}
-            setAutoLockMinutes={setAutoLockMinutes}
-          />
-        )}
-      </main>
+          {activeView === "settings" && (
+            <SettingsView
+              onLock={onLock}
+              autoLockMinutes={autoLockMinutes}
+              setAutoLockMinutes={setAutoLockMinutes}
+            />
+          )}
+        </main>
 
-      <EditPasswordModal
-        isOpen={!!editingSite}
-        onClose={() => setEditingSite(null)}
-        entry={editingEntry}
-        onSaved={onRefresh}
-        onDeleteRequest={onDelete}
-      />
+        <EditPasswordModal
+          isOpen={!!editingId}
+          onClose={() => setEditingId(null)}
+          entry={editingEntry}
+          onSaved={onRefresh}
+          onDeleteRequest={onDelete}
+        />
 
-      <ConfirmModal
-        isOpen={!!confirmingDelete}
-        question="Move to Trash?"
-        message="This item will be moved to Trash. You can restore it later."
-        confirmLabel="Move to Trash"
-        onConfirm={onConfirmSoftDelete}
-        onCancel={() => setConfirmingDelete(null)}
-      />
+        <ConfirmModal
+          isOpen={!!confirmingDelete}
+          question="Move to Trash?"
+          message="This item will be moved to Trash. You can restore it later."
+          confirmLabel="Move to Trash"
+          onConfirm={onConfirmSoftDelete}
+          onCancel={() => setConfirmingDelete(null)}
+        />
 
-      <ConfirmModal
-        isOpen={!!confirmingPermanentDelete}
-        question="Delete Permanently?"
-        message="This action cannot be undone."
-        confirmLabel="Delete Forever"
-        onConfirm={onConfirmPermanentDelete}
-        onCancel={() => setConfirmingPermanentDelete(null)}
-      />
+        <ConfirmModal
+          isOpen={!!confirmingPermanentDelete}
+          question="Delete Permanently?"
+          message="This action cannot be undone."
+          confirmLabel="Delete Forever"
+          onConfirm={onConfirmPermanentDelete}
+          onCancel={() => setConfirmingPermanentDelete(null)}
+        />
 
-      <ConfirmModal
-        isOpen={!!confirmingNoteDelete}
-        question="Delete Permanently?"
-        message="This action cannot be undone."
-        confirmLabel="Delete Forever"
-        onConfirm={onConfirmPermanentDeleteNote}
-        onCancel={() => setConfirmingNoteDelete(null)}
-      />
+        <ConfirmModal
+          isOpen={!!confirmingNoteDelete}
+          question="Delete Permanently?"
+          message="This action cannot be undone."
+          confirmLabel="Delete Forever"
+          onConfirm={onConfirmPermanentDeleteNote}
+          onCancel={() => setConfirmingNoteDelete(null)}
+        />
 
-      <ConfirmModal
-        isOpen={!!confirmingCardDelete}
-        question="Delete Permanently?"
-        message="This action cannot be undone."
-        confirmLabel="Delete Forever"
-        onConfirm={onConfirmPermanentDeleteCard}
-        onCancel={() => setConfirmingCardDelete(null)}
-      />
+        <ConfirmModal
+          isOpen={!!confirmingCardDelete}
+          question="Delete Permanently?"
+          message="This action cannot be undone."
+          confirmLabel="Delete Forever"
+          onConfirm={onConfirmPermanentDeleteCard}
+          onCancel={() => setConfirmingCardDelete(null)}
+        />
 
-      <ConfirmModal
-        isOpen={!!confirmingIdentityDelete}
-        question="Delete Permanently?"
-        message="This action cannot be undone."
-        confirmLabel="Delete Forever"
-        onConfirm={onConfirmPermanentDeleteIdentity}
-        onCancel={() => setConfirmingIdentityDelete(null)}
-      />
-    </div>
+        <ConfirmModal
+          isOpen={!!confirmingIdentityDelete}
+          question="Delete Permanently?"
+          message="This action cannot be undone."
+          confirmLabel="Delete Forever"
+          onConfirm={onConfirmPermanentDeleteIdentity}
+          onCancel={() => setConfirmingIdentityDelete(null)}
+        />
+      </div>
+    </DirtyContext.Provider>
   );
 }
 

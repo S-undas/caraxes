@@ -6,6 +6,7 @@ import {
   formatCardNumber,
   detectNetwork,
   getAutoTheme,
+  validateCard,
 } from "../utils/cardHelpers";
 import SidePanel from "./ui/SidePanel";
 import Button from "./ui/Button";
@@ -13,6 +14,8 @@ import IconButton from "./ui/IconButton";
 import TextField from "./ui/TextField";
 import PasswordField from "./ui/PasswordField";
 import CardTile from "./CardTile";
+import ConfirmModal from "./ConfirmModal";
+import { useReportDirty } from "./ui/dirtyContext";
 
 function CardDetailPanel({
   card,
@@ -34,6 +37,19 @@ function CardDetailPanel({
   );
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [error, setError] = useState("");
+  const [confirmingTrash, setConfirmingTrash] = useState(false);
+
+  const snapshot = JSON.stringify([
+    cardNumber,
+    cardholderName,
+    expiry,
+    cvv,
+    nickname,
+    issuer,
+    manualTheme,
+  ]);
+  const [initial] = useState(snapshot);
+  useReportDirty(snapshot !== initial);
 
   const auto = getAutoTheme(issuer, cardNumber);
   const theme = manualTheme ?? auto.theme;
@@ -55,9 +71,14 @@ function CardDetailPanel({
       setError("Card number, cardholder name, and nickname are required.");
       return;
     }
+    const invalid = validateCard({ cardNumber, expiry, cvv });
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
     setError("");
     const result = await onSave(
-      card ? card.nickname : null,
+      card ? card.id : null,
       cardNumber,
       cardholderName,
       expiry,
@@ -89,15 +110,12 @@ function CardDetailPanel({
                 active={card.is_favorite}
                 aria-pressed={card.is_favorite}
                 label={card.is_favorite ? "Unpin card" : "Pin card"}
-                onClick={() => onTogglePin(card.nickname)}
+                onClick={() => onTogglePin(card.id)}
               />
               <IconButton
                 icon={Trash2}
                 label="Move to Trash"
-                onClick={() => {
-                  onDeleteRequest(card.nickname);
-                  onClose();
-                }}
+                onClick={() => setConfirmingTrash(true)}
               />
             </>
           )}
@@ -206,6 +224,18 @@ function CardDetailPanel({
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        isOpen={confirmingTrash}
+        question="Move to Trash?"
+        message="This item will be moved to Trash. You can restore it later."
+        confirmLabel="Move to Trash"
+        onConfirm={() => {
+          setConfirmingTrash(false);
+          onDeleteRequest(card.id);
+        }}
+        onCancel={() => setConfirmingTrash(false)}
+      />
     </SidePanel>
   );
 }

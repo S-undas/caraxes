@@ -10,6 +10,8 @@ import Button from "./ui/Button";
 import IconButton from "./ui/IconButton";
 import TextField from "./ui/TextField";
 import Select from "./ui/Select";
+import ConfirmModal from "./ConfirmModal";
+import { useReportDirty } from "./ui/dirtyContext";
 
 function IdentityDetailPanel({
   identity,
@@ -22,6 +24,10 @@ function IdentityDetailPanel({
   const [fullName, setFullName] = useState(identity ? identity.full_name : "");
   const [fields, setFields] = useState(fieldsFromIdentity(identity));
   const [error, setError] = useState("");
+  const [confirmingTrash, setConfirmingTrash] = useState(false);
+  const [initial] = useState(() => JSON.stringify([label, fullName, fields]));
+
+  useReportDirty(JSON.stringify([label, fullName, fields]) !== initial);
 
   function updateField(index, patch) {
     setFields((prev) =>
@@ -36,7 +42,7 @@ function IdentityDetailPanel({
     }
     setError("");
     const result = await onSave(
-      identity ? identity.label : null,
+      identity ? identity.id : null,
       label,
       fullName,
       fields,
@@ -64,15 +70,12 @@ function IdentityDetailPanel({
                 active={identity.is_favorite}
                 aria-pressed={identity.is_favorite}
                 label={identity.is_favorite ? "Unpin identity" : "Pin identity"}
-                onClick={() => onTogglePin(identity.label)}
+                onClick={() => onTogglePin(identity.id)}
               />
               <IconButton
                 icon={Trash2}
                 label="Move to Trash"
-                onClick={() => {
-                  onDeleteRequest(identity.label);
-                  onClose();
-                }}
+                onClick={() => setConfirmingTrash(true)}
               />
             </>
           )}
@@ -134,6 +137,18 @@ function IdentityDetailPanel({
           </div>
         );
       })}
+
+      <ConfirmModal
+        isOpen={confirmingTrash}
+        question="Move to Trash?"
+        message="This item will be moved to Trash. You can restore it later."
+        confirmLabel="Move to Trash"
+        onConfirm={() => {
+          setConfirmingTrash(false);
+          onDeleteRequest(identity.id);
+        }}
+        onCancel={() => setConfirmingTrash(false)}
+      />
     </SidePanel>
   );
 }

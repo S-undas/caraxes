@@ -32,9 +32,14 @@ function VaultView({
   const activeEntries = entries.filter((entry) => !entry.is_deleted);
   const favoriteCount = activeEntries.filter((e) => e.is_favorite).length;
 
+  const query = search.toLowerCase();
   const filteredEntries = activeEntries
     .filter((entry) => filterTab === "all" || entry.is_favorite)
-    .filter((entry) => entry.site.toLowerCase().includes(search.toLowerCase()));
+    .filter(
+      (entry) =>
+        entry.site.toLowerCase().includes(query) ||
+        entry.username.toLowerCase().includes(query),
+    );
 
   const addButton = (
     <Button icon={Plus} collapse onClick={() => setShowAddModal(true)}>
@@ -106,7 +111,7 @@ function VaultView({
       <div className="cx-grid">
         {filteredEntries.map((entry) => (
           <EntryCard
-            key={entry.site}
+            key={entry.id}
             entry={entry}
             onToggleFavorite={onToggleFavorite}
             onEdit={onUpdate}

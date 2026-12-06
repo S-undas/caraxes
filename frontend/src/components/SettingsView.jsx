@@ -1,5 +1,7 @@
-import { useState } from "react";
-import { Lock, Clock, KeyRound, Settings as SettingsIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { Lock, Clock, KeyRound, FolderOpen, Settings as SettingsIcon } from "lucide-react";
 import PageHeader from "./ui/PageHeader";
 import Button from "./ui/Button";
 import Select from "./ui/Select";
@@ -30,7 +32,17 @@ function SettingRow({ icon: Icon, title, description, children }) {
 
 function SettingsView({ onLock, autoLockMinutes, setAutoLockMinutes }) {
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const [vaultFolder, setVaultFolder] = useState("");
   const toast = useToast();
+
+  useEffect(() => {
+    invoke("vault_folder_cmd").then(setVaultFolder, () => {});
+  }, []);
+
+  async function handleCopyFolder() {
+    await writeText(vaultFolder);
+    toast("Folder path copied");
+  }
 
   return (
     <div className="cx-page">
@@ -73,6 +85,24 @@ function SettingsView({ onLock, autoLockMinutes, setAutoLockMinutes }) {
               Change password
             </Button>
           </SettingRow>
+        </div>
+      </section>
+
+      <section className="cx-settings" aria-label="Backup">
+        <h2 className="cx-settings__title">Backup</h2>
+        <div className="cx-settings__group">
+          <SettingRow
+            icon={FolderOpen}
+            title="Vault folder"
+            description="Back up vault.caraxes, vault.salt and vault.hash together. There is no way to recover a lost master password."
+          >
+            <Button variant="ghost" onClick={handleCopyFolder} disabled={!vaultFolder}>
+              Copy path
+            </Button>
+          </SettingRow>
+          {vaultFolder && (
+            <p className="cx-setting__path">{vaultFolder}</p>
+          )}
         </div>
       </section>
 

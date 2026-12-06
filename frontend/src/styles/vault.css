@@ -8,6 +8,7 @@
 .cx-stat {
   position: relative;
   display: grid;
+  align-content: start;
   gap: 2px;
   padding: 14px 16px;
   overflow: hidden;
@@ -72,6 +73,7 @@
 
 .cx-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   margin-bottom: 16px;

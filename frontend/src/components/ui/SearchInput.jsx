@@ -7,6 +7,7 @@ function SearchInput({ value, onChange, placeholder = "Search…" }) {
   useEffect(() => {
     function onKey(e) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        if (document.querySelector('[role="dialog"]')) return;
         e.preventDefault();
         ref.current?.focus();
       }

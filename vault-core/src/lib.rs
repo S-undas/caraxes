@@ -8,10 +8,21 @@ use rand_core::OsRng;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+const DAMAGED_VAULT: &str = "The vault file is damaged and could not be read.";
+const NEWER_VAULT: &str =
+    "This vault was saved by a newer version of Caraxes. Please update the app.";
+const VAULT_FORMAT: u32 = 1;
+const VAULT_FILES: [&str; 3] = ["vault.caraxes", "vault.salt", "vault.hash"];
+const CHANGE_MARKER: &str = "vault.change";
 
 #[derive(Serialize, Deserialize)]
 pub struct PasswordEntry {
+    #[serde(default)]
+    pub id: u64,
     pub site: String,
     pub username: String,
     pub password: String,
@@ -31,6 +42,7 @@ impl PasswordEntry {
             .unwrap_or(0);
 
         PasswordEntry {
+            id: 0,
             site,
             username,
             password,
@@ -49,6 +61,8 @@ impl fmt::Display for PasswordEntry {
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct NoteEntry {
+    #[serde(default)]
+    pub id: u64,
     pub title: String,
     pub body: String,
     pub category: String,
@@ -73,6 +87,7 @@ impl NoteEntry {
     pub fn new(title: String, body: String, category: String) -> NoteEntry {
         let now = now_timestamp();
         NoteEntry {
+            id: 0,
             title,
             body,
             category,
@@ -95,46 +110,109 @@ pub fn hash_master_password(password: &str) -> String {
     hash.to_string()
 }
 
-pub fn verify_master_password(password: &str, stored_hash: &str) -> bool {
-    let parsed_hash = PasswordHash::new(stored_hash).expect("invalid stored hash format");
+pub fn verify_master_password(password: &str, stored_hash: &str) -> Result<bool, String> {
+    let parsed_hash = PasswordHash::new(stored_hash)
+        .map_err(|_| "The password file is damaged and could not be read.".to_string())?;
     let argon2 = Argon2::default();
 
-    argon2
+    Ok(argon2
         .verify_password(password.as_bytes(), &parsed_hash)
-        .is_ok()
+        .is_ok())
+}
+
+pub fn check_master_password(password: &str) -> Result<(), String> {
+    let has_letter = password.chars().any(|c| c.is_alphabetic());
+    let has_number = password.chars().any(|c| c.is_ascii_digit());
+    let has_symbol = password.chars().any(|c| !c.is_alphanumeric());
+    if password.chars().count() < 8 || !has_letter || !has_number || !has_symbol {
+        return Err(
+            "Master password must be at least 8 characters and include a letter, a number and a symbol."
+                .to_string(),
+        );
+    }
+    Ok(())
 }
 
 pub fn change_master_password(
-    dir: &std::path::Path,
+    dir: &Path,
     old_password: &str,
     new_password: &str,
 ) -> Result<[u8; 32], String> {
-    let mut hash_path = dir.to_path_buf();
-    hash_path.push("vault.hash");
-    let stored_hash = std::fs::read_to_string(&hash_path).map_err(|e| e.to_string())?;
+    recover_password_change(dir)?;
 
-    if !verify_master_password(old_password, &stored_hash) {
+    let hash_path = dir.join("vault.hash");
+    let stored_hash = fs::read_to_string(&hash_path).map_err(|e| e.to_string())?;
+
+    if !verify_master_password(old_password, &stored_hash)? {
         return Err("Incorrect current password.".to_string());
     }
+    check_master_password(new_password)?;
 
-    let mut salt_path = dir.to_path_buf();
-    salt_path.push("vault.salt");
-    let old_salt = load_salt(salt_path.to_str().unwrap());
+    let salt_path = dir.join("vault.salt");
+    let old_salt = load_salt(salt_path.to_str().unwrap())?;
     let old_key = derive_key(old_password, &old_salt);
 
-    let mut vault_path = dir.to_path_buf();
-    vault_path.push("vault.caraxes");
-    let vault = load_vault(&old_key, vault_path.to_str().unwrap());
+    let vault_path = dir.join("vault.caraxes");
+    let vault = load_vault(&old_key, vault_path.to_str().unwrap())?;
 
     let new_salt = generate_salt();
     let new_key = derive_key(new_password, &new_salt);
-    save_vault(&vault, &new_key, vault_path.to_str().unwrap());
-    save_salt(&new_salt, salt_path.to_str().unwrap());
-
     let new_hash = hash_master_password(new_password);
-    std::fs::write(&hash_path, new_hash).map_err(|e| e.to_string())?;
+
+    // The marker is written only once all three new files are complete
+    let staged_vault = staged_path(dir, "vault.caraxes");
+    save_vault(&vault, &new_key, staged_vault.to_str().unwrap())?;
+    save_salt(&new_salt, staged_path(dir, "vault.salt").to_str().unwrap())?;
+    save_hash(&new_hash, staged_path(dir, "vault.hash").to_str().unwrap())?;
+    write_file(&dir.join(CHANGE_MARKER), b"").map_err(|e| e.to_string())?;
+
+    recover_password_change(dir).map_err(|_| {
+        "Saving did not finish. Lock the vault and unlock with your new password.".to_string()
+    })?;
 
     Ok(new_key)
+}
+
+/// Finishes or discards a master password change that was interrupted.
+pub fn recover_password_change(dir: &Path) -> Result<(), String> {
+    let marker = dir.join(CHANGE_MARKER);
+    let committed = marker.exists();
+
+    for name in VAULT_FILES {
+        let staged = staged_path(dir, name);
+        if !staged.exists() {
+            continue;
+        }
+        let result = if committed {
+            fs::rename(&staged, dir.join(name))
+        } else {
+            fs::remove_file(&staged)
+        };
+        result.map_err(|e| e.to_string())?;
+    }
+
+    if committed {
+        fs::remove_file(&marker).map_err(|e| e.to_string())?;
+    }
+
+    Ok(())
+}
+
+fn staged_path(dir: &Path, name: &str) -> PathBuf {
+    dir.join(format!("{name}.new"))
+}
+
+// Writes to a temporary file first so an interrupted save keeps the old file intact
+fn write_file(path: &Path, contents: &[u8]) -> std::io::Result<()> {
+    let mut temp = path.as_os_str().to_owned();
+    temp.push(".tmp");
+
+    let mut file = fs::File::create(&temp)?;
+    file.write_all(contents)?;
+    file.sync_all()?;
+    drop(file);
+
+    fs::rename(&temp, path)
 }
 
 pub fn encrypt_password(key: &[u8; 32], plaintext: &str) -> (Vec<u8>, Vec<u8>) {
@@ -151,15 +229,23 @@ pub fn encrypt_password(key: &[u8; 32], plaintext: &str) -> (Vec<u8>, Vec<u8>) {
     (ciphertext, nonce_bytes.to_vec())
 }
 
-pub fn decrypt_password(key: &[u8; 32], ciphertext: &[u8], nonce_bytes: &[u8]) -> String {
+pub fn decrypt_password(
+    key: &[u8; 32],
+    ciphertext: &[u8],
+    nonce_bytes: &[u8],
+) -> Result<String, String> {
+    if nonce_bytes.len() != 12 {
+        return Err(DAMAGED_VAULT.to_string());
+    }
+
     let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(key));
     let nonce = Nonce::from_slice(nonce_bytes);
 
     let plaintext = cipher
         .decrypt(nonce, ciphertext)
-        .expect("decryption failed");
+        .map_err(|_| DAMAGED_VAULT.to_string())?;
 
-    String::from_utf8(plaintext).expect("invalid utf8")
+    String::from_utf8(plaintext).map_err(|_| DAMAGED_VAULT.to_string())
 }
 
 pub fn derive_key(password: &str, salt: &[u8]) -> [u8; 32] {
@@ -182,6 +268,10 @@ pub struct Vault {
     pub cards: Vec<CardEntry>,
     #[serde(default)]
     pub identities: Vec<IdentityEntry>,
+    #[serde(default)]
+    pub next_id: u64,
+    #[serde(default)]
+    pub format: u32,
 }
 
 impl Vault {
@@ -191,31 +281,60 @@ impl Vault {
             notes: Vec::new(),
             cards: Vec::new(),
             identities: Vec::new(),
+            next_id: 1,
+            format: VAULT_FORMAT,
         }
+    }
+
+    pub fn assign_ids(&mut self) {
+        let mut ids: Vec<&mut u64> = self
+            .entries
+            .iter_mut()
+            .map(|e| &mut e.id)
+            .chain(self.notes.iter_mut().map(|n| &mut n.id))
+            .chain(self.cards.iter_mut().map(|c| &mut c.id))
+            .chain(self.identities.iter_mut().map(|i| &mut i.id))
+            .collect();
+        let highest = ids.iter().map(|id| **id).max().unwrap_or(0);
+        let mut next = self.next_id.max(highest + 1);
+
+        for id in ids.iter_mut().filter(|id| ***id == 0) {
+            **id = next;
+            next += 1;
+        }
+
+        self.next_id = next;
     }
 }
 
-pub fn save_vault(vault: &Vault, key: &[u8; 32], path: &str) {
+pub fn save_vault(vault: &Vault, key: &[u8; 32], path: &str) -> Result<(), String> {
     let json = serde_json::to_string(vault).expect("failed to serialize vault");
     let (ciphertext, nonce) = encrypt_password(key, &json);
 
     let combined = (nonce, ciphertext);
     let combined_json = serde_json::to_string(&combined).expect("failed to serialize wrapper");
 
-    fs::write(path, combined_json).expect("failed to write vault file");
+    write_file(Path::new(path), combined_json.as_bytes())
+        .map_err(|e| format!("Could not save the vault: {e}"))
 }
 
-pub fn load_vault(key: &[u8; 32], path: &str) -> Vault {
-    let combined_json = fs::read_to_string(path).expect("failed to read vault file");
+pub fn load_vault(key: &[u8; 32], path: &str) -> Result<Vault, String> {
+    let combined_json =
+        fs::read_to_string(path).map_err(|e| format!("Could not read the vault file: {e}"))?;
     let (nonce, ciphertext): (Vec<u8>, Vec<u8>) =
-        serde_json::from_str(&combined_json).expect("failed to parse vault file");
+        serde_json::from_str(&combined_json).map_err(|_| DAMAGED_VAULT.to_string())?;
 
-    let json = decrypt_password(key, &ciphertext, &nonce);
-    let mut vault: Vault = serde_json::from_str(&json).expect("failed to deserialize vault");
+    let json = decrypt_password(key, &ciphertext, &nonce)?;
+    let mut vault: Vault = serde_json::from_str(&json).map_err(|_| DAMAGED_VAULT.to_string())?;
+    if vault.format > VAULT_FORMAT {
+        return Err(NEWER_VAULT.to_string());
+    }
+    vault.format = VAULT_FORMAT;
     for identity in vault.identities.iter_mut() {
         identity.migrate_legacy();
     }
-    vault
+    vault.assign_ids();
+    Ok(vault)
 }
 
 pub fn generate_salt() -> [u8; 16] {
@@ -224,15 +343,20 @@ pub fn generate_salt() -> [u8; 16] {
     salt
 }
 
-pub fn save_salt(salt: &[u8; 16], path: &str) {
-    fs::write(path, salt).expect("failed to write salt file");
+pub fn save_salt(salt: &[u8; 16], path: &str) -> Result<(), String> {
+    write_file(Path::new(path), salt).map_err(|e| format!("Could not save the salt file: {e}"))
 }
 
-pub fn load_salt(path: &str) -> [u8; 16] {
-    let bytes = fs::read(path).expect("failed to read salt file");
-    let mut salt = [0u8; 16];
-    salt.copy_from_slice(&bytes);
-    salt
+pub fn save_hash(hash: &str, path: &str) -> Result<(), String> {
+    write_file(Path::new(path), hash.as_bytes())
+        .map_err(|e| format!("Could not save the password file: {e}"))
+}
+
+pub fn load_salt(path: &str) -> Result<[u8; 16], String> {
+    let bytes = fs::read(path).map_err(|e| format!("Could not read the salt file: {e}"))?;
+    bytes
+        .try_into()
+        .map_err(|_| "The salt file is damaged and could not be read.".to_string())
 }
 
 pub fn generate_password(
@@ -292,8 +416,8 @@ pub fn password_strength(password: &str) -> &'static str {
     }
 }
 
-pub fn toggle_favorite(vault: &mut Vault, site: &str) -> bool {
-    if let Some(entry) = vault.entries.iter_mut().find(|e| e.site == site) {
+pub fn toggle_favorite(vault: &mut Vault, id: u64) -> bool {
+    if let Some(entry) = vault.entries.iter_mut().find(|e| e.id == id) {
         entry.is_favorite = !entry.is_favorite;
         true
     } else {
@@ -301,8 +425,8 @@ pub fn toggle_favorite(vault: &mut Vault, site: &str) -> bool {
     }
 }
 
-pub fn soft_delete_entry(vault: &mut Vault, site: &str) -> bool {
-    if let Some(entry) = vault.entries.iter_mut().find(|e| e.site == site) {
+pub fn soft_delete_entry(vault: &mut Vault, id: u64) -> bool {
+    if let Some(entry) = vault.entries.iter_mut().find(|e| e.id == id) {
         entry.is_deleted = true;
         true
     } else {
@@ -310,23 +434,35 @@ pub fn soft_delete_entry(vault: &mut Vault, site: &str) -> bool {
     }
 }
 
-pub fn restore_entry(vault: &mut Vault, site: &str) -> bool {
-    if let Some(entry) = vault.entries.iter_mut().find(|e| e.site == site) {
-        entry.is_deleted = false;
-        true
-    } else {
-        false
-    }
+pub fn site_taken(vault: &Vault, site: &str, ignore_id: u64) -> bool {
+    vault
+        .entries
+        .iter()
+        .any(|e| e.id != ignore_id && !e.is_deleted && e.site.eq_ignore_ascii_case(site))
 }
 
-pub fn permanently_delete_entry(vault: &mut Vault, site: &str) -> bool {
+pub fn restore_entry(vault: &mut Vault, id: u64) -> Result<(), String> {
+    let index = vault
+        .entries
+        .iter()
+        .position(|e| e.id == id)
+        .ok_or("Entry not found.")?;
+    let site = &vault.entries[index].site;
+    if site_taken(vault, site, id) {
+        return Err(format!("An entry for '{}' already exists.", site));
+    }
+    vault.entries[index].is_deleted = false;
+    Ok(())
+}
+
+pub fn permanently_delete_entry(vault: &mut Vault, id: u64) -> bool {
     let original_len = vault.entries.len();
-    vault.entries.retain(|e| e.site != site);
+    vault.entries.retain(|e| e.id != id);
     vault.entries.len() != original_len
 }
 
-pub fn toggle_note_favorite(vault: &mut Vault, title: &str) -> bool {
-    if let Some(note) = vault.notes.iter_mut().find(|n| n.title == title) {
+pub fn toggle_note_favorite(vault: &mut Vault, id: u64) -> bool {
+    if let Some(note) = vault.notes.iter_mut().find(|n| n.id == id) {
         note.is_favorite = !note.is_favorite;
         true
     } else {
@@ -334,8 +470,8 @@ pub fn toggle_note_favorite(vault: &mut Vault, title: &str) -> bool {
     }
 }
 
-pub fn soft_delete_note(vault: &mut Vault, title: &str) -> bool {
-    if let Some(note) = vault.notes.iter_mut().find(|n| n.title == title) {
+pub fn soft_delete_note(vault: &mut Vault, id: u64) -> bool {
+    if let Some(note) = vault.notes.iter_mut().find(|n| n.id == id) {
         note.is_deleted = true;
         true
     } else {
@@ -343,8 +479,8 @@ pub fn soft_delete_note(vault: &mut Vault, title: &str) -> bool {
     }
 }
 
-pub fn restore_note(vault: &mut Vault, title: &str) -> bool {
-    if let Some(note) = vault.notes.iter_mut().find(|n| n.title == title) {
+pub fn restore_note(vault: &mut Vault, id: u64) -> bool {
+    if let Some(note) = vault.notes.iter_mut().find(|n| n.id == id) {
         note.is_deleted = false;
         true
     } else {
@@ -352,9 +488,9 @@ pub fn restore_note(vault: &mut Vault, title: &str) -> bool {
     }
 }
 
-pub fn permanently_delete_note(vault: &mut Vault, title: &str) -> bool {
+pub fn permanently_delete_note(vault: &mut Vault, id: u64) -> bool {
     let original_len = vault.notes.len();
-    vault.notes.retain(|n| n.title != title);
+    vault.notes.retain(|n| n.id != id);
     vault.notes.len() != original_len
 }
 
@@ -375,15 +511,10 @@ pub fn compute_stats(vault: &Vault) -> VaultStats {
         .filter(|e| password_strength(&e.password) == "Weak")
         .count();
 
-    let mut seen_passwords: Vec<&str> = Vec::new();
-    let mut duplicate_count = 0;
-    for entry in &active {
-        if seen_passwords.contains(&entry.password.as_str()) {
-            duplicate_count += 1;
-        } else {
-            seen_passwords.push(&entry.password);
-        }
-    }
+    let duplicate_count = active
+        .iter()
+        .filter(|e| active.iter().filter(|o| o.password == e.password).count() > 1)
+        .count();
 
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -406,6 +537,8 @@ pub fn compute_stats(vault: &Vault) -> VaultStats {
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct CardEntry {
+    #[serde(default)]
+    pub id: u64,
     pub card_number: String,
     pub cardholder_name: String,
     pub expiry: String,
@@ -435,6 +568,7 @@ impl CardEntry {
     ) -> CardEntry {
         let now = now_timestamp();
         CardEntry {
+            id: 0,
             card_number,
             cardholder_name,
             expiry,
@@ -450,8 +584,8 @@ impl CardEntry {
     }
 }
 
-pub fn toggle_card_favorite(vault: &mut Vault, nickname: &str) -> bool {
-    if let Some(c) = vault.cards.iter_mut().find(|c| c.nickname == nickname) {
+pub fn toggle_card_favorite(vault: &mut Vault, id: u64) -> bool {
+    if let Some(c) = vault.cards.iter_mut().find(|c| c.id == id) {
         c.is_favorite = !c.is_favorite;
         true
     } else {
@@ -459,8 +593,8 @@ pub fn toggle_card_favorite(vault: &mut Vault, nickname: &str) -> bool {
     }
 }
 
-pub fn soft_delete_card(vault: &mut Vault, nickname: &str) -> bool {
-    if let Some(c) = vault.cards.iter_mut().find(|c| c.nickname == nickname) {
+pub fn soft_delete_card(vault: &mut Vault, id: u64) -> bool {
+    if let Some(c) = vault.cards.iter_mut().find(|c| c.id == id) {
         c.is_deleted = true;
         true
     } else {
@@ -468,23 +602,37 @@ pub fn soft_delete_card(vault: &mut Vault, nickname: &str) -> bool {
     }
 }
 
-pub fn restore_card(vault: &mut Vault, nickname: &str) -> bool {
-    if let Some(c) = vault.cards.iter_mut().find(|c| c.nickname == nickname) {
-        c.is_deleted = false;
-        true
-    } else {
-        false
-    }
+pub fn card_name_taken(vault: &Vault, nickname: &str, ignore_id: u64) -> bool {
+    vault
+        .cards
+        .iter()
+        .any(|c| c.id != ignore_id && !c.is_deleted && c.nickname.eq_ignore_ascii_case(nickname))
 }
 
-pub fn permanently_delete_card(vault: &mut Vault, nickname: &str) -> bool {
+pub fn restore_card(vault: &mut Vault, id: u64) -> Result<(), String> {
+    let index = vault
+        .cards
+        .iter()
+        .position(|c| c.id == id)
+        .ok_or("Card not found.")?;
+    let nickname = &vault.cards[index].nickname;
+    if card_name_taken(vault, nickname, id) {
+        return Err(format!("A card named '{}' already exists.", nickname));
+    }
+    vault.cards[index].is_deleted = false;
+    Ok(())
+}
+
+pub fn permanently_delete_card(vault: &mut Vault, id: u64) -> bool {
     let original_len = vault.cards.len();
-    vault.cards.retain(|c| c.nickname != nickname);
+    vault.cards.retain(|c| c.id != id);
     vault.cards.len() != original_len
 }
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct IdentityEntry {
+    #[serde(default)]
+    pub id: u64,
     pub label: String,
     pub full_name: String,
     #[serde(default)]
@@ -529,6 +677,7 @@ impl IdentityEntry {
     ) -> IdentityEntry {
         let now = now_timestamp();
         IdentityEntry {
+            id: 0,
             label,
             full_name,
             field2_label,
@@ -564,8 +713,8 @@ impl IdentityEntry {
     }
 }
 
-pub fn toggle_identity_favorite(vault: &mut Vault, label: &str) -> bool {
-    if let Some(i) = vault.identities.iter_mut().find(|i| i.label == label) {
+pub fn toggle_identity_favorite(vault: &mut Vault, id: u64) -> bool {
+    if let Some(i) = vault.identities.iter_mut().find(|i| i.id == id) {
         i.is_favorite = !i.is_favorite;
         true
     } else {
@@ -573,8 +722,8 @@ pub fn toggle_identity_favorite(vault: &mut Vault, label: &str) -> bool {
     }
 }
 
-pub fn soft_delete_identity(vault: &mut Vault, label: &str) -> bool {
-    if let Some(i) = vault.identities.iter_mut().find(|i| i.label == label) {
+pub fn soft_delete_identity(vault: &mut Vault, id: u64) -> bool {
+    if let Some(i) = vault.identities.iter_mut().find(|i| i.id == id) {
         i.is_deleted = true;
         true
     } else {
@@ -582,17 +731,29 @@ pub fn soft_delete_identity(vault: &mut Vault, label: &str) -> bool {
     }
 }
 
-pub fn restore_identity(vault: &mut Vault, label: &str) -> bool {
-    if let Some(i) = vault.identities.iter_mut().find(|i| i.label == label) {
-        i.is_deleted = false;
-        true
-    } else {
-        false
-    }
+pub fn identity_name_taken(vault: &Vault, label: &str, ignore_id: u64) -> bool {
+    vault
+        .identities
+        .iter()
+        .any(|i| i.id != ignore_id && !i.is_deleted && i.label.eq_ignore_ascii_case(label))
 }
 
-pub fn permanently_delete_identity(vault: &mut Vault, label: &str) -> bool {
+pub fn restore_identity(vault: &mut Vault, id: u64) -> Result<(), String> {
+    let index = vault
+        .identities
+        .iter()
+        .position(|i| i.id == id)
+        .ok_or("Identity not found.")?;
+    let label = &vault.identities[index].label;
+    if identity_name_taken(vault, label, id) {
+        return Err(format!("An identity named '{}' already exists.", label));
+    }
+    vault.identities[index].is_deleted = false;
+    Ok(())
+}
+
+pub fn permanently_delete_identity(vault: &mut Vault, id: u64) -> bool {
     let original_len = vault.identities.len();
-    vault.identities.retain(|i| i.label != label);
+    vault.identities.retain(|i| i.id != id);
     vault.identities.len() != original_len
 }

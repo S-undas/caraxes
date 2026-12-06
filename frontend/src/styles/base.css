@@ -8,6 +8,10 @@
   margin: 0;
   padding: 0;
 }
+html,
+body {
+  overscroll-behavior: none;
+}
 body {
   min-height: 100vh;
   background: var(--surface-0);

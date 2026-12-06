@@ -8,6 +8,7 @@ import Select from "./ui/Select";
 import EmptyState from "./ui/EmptyState";
 import NoteCard from "./NoteCard";
 import NoteDetailPanel from "./NoteDetailPanel";
+import useDiscardGuard from "./useDiscardGuard";
 
 const SORT_OPTIONS = [
   { value: "updated", label: "Recently updated" },
@@ -27,6 +28,7 @@ function SecureNotesView({
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("updated");
   const [selected, setSelected] = useState(undefined);
+  const [guard, discardModal] = useDiscardGuard();
 
   const activeNotes = notes.filter((n) => !n.is_deleted);
   const counts = {
@@ -52,22 +54,23 @@ function SecureNotesView({
   );
 
   const selectedNote =
-    typeof selected === "string"
-      ? notes.find((n) => n.title === selected)
-      : null;
+    typeof selected === "number" ? notes.find((n) => n.id === selected) : null;
   const panelOpen = selected === null || !!selectedNote;
 
-  function handleSave(originalTitle, title, body, category) {
-    if (originalTitle) {
-      onUpdateNote(originalTitle, title, body, category);
-    } else {
-      onAddNote(title, body, category);
-    }
-    setSelected(undefined);
+  async function handleSave(originalId, title, body, category) {
+    const error = originalId
+      ? await onUpdateNote(originalId, title, body, category)
+      : await onAddNote(title, body, category);
+    if (!error) setSelected(undefined);
+    return error;
   }
 
   const newNoteButton = (
-    <Button icon={Plus} collapse onClick={() => setSelected(null)}>
+    <Button
+      icon={Plus}
+      collapse
+      onClick={() => guard(() => setSelected(null))}
+    >
       New note
     </Button>
   );
@@ -153,13 +156,13 @@ function SecureNotesView({
           <div className="cx-notes">
             {visibleNotes.map((note) => (
               <NoteCard
-                key={note.title}
+                key={note.id}
                 note={note}
                 inTrash={tab === "trash"}
-                onOpen={() => setSelected(note.title)}
-                onTogglePin={() => onTogglePin(note.title)}
-                onRestore={() => onRestore(note.title)}
-                onDeleteRequest={() => onPermanentDeleteRequest(note.title)}
+                onOpen={() => guard(() => setSelected(note.id))}
+                onTogglePin={() => onTogglePin(note.id)}
+                onRestore={() => onRestore(note.id)}
+                onDeleteRequest={() => onPermanentDeleteRequest(note.id)}
               />
             ))}
 
@@ -167,7 +170,7 @@ function SecureNotesView({
               <button
                 type="button"
                 className="cx-note cx-note--new"
-                onClick={() => setSelected(null)}
+                onClick={() => guard(() => setSelected(null))}
               >
                 <Plus size={26} />
                 New note
@@ -178,15 +181,20 @@ function SecureNotesView({
 
         {panelOpen && (
           <NoteDetailPanel
-            key={selectedNote ? selectedNote.title : "new"}
+            key={selectedNote ? selectedNote.id : "new"}
             note={selectedNote}
-            onClose={() => setSelected(undefined)}
+            onClose={() => guard(() => setSelected(undefined))}
             onSave={handleSave}
             onTogglePin={onTogglePin}
-            onDeleteRequest={onSoftDelete}
+            onDeleteRequest={(id) => {
+              onSoftDelete(id);
+              setSelected(undefined);
+            }}
           />
         )}
       </div>
+
+      {discardModal}
     </div>
   );
 }
