@@ -610,6 +610,7 @@
   font-size: 13.5px;
   line-height: 1.6;
   color: var(--text-2);
+  overflow-wrap: anywhere;
 }
 .cx-modal--danger .cx-icontile {
   color: var(--bad);
@@ -625,6 +626,13 @@
 }
 .cx-modal__delete {
   margin-right: auto;
+}
+.cx-field.is-invalid .cx-input {
+  border-color: var(--bad);
+}
+.cx-field__error {
+  margin-top: 6px;
+  text-align: left;
 }
 .cx-input input[readonly] {
   color: var(--text-3);

@@ -130,8 +130,11 @@ fn add_entry(
     vault_path.push("vault.caraxes");
     let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
 
-    if vault_core::site_taken(&vault, &site, 0) {
-        return Err(format!("An entry for '{}' already exists.", site));
+    if vault_core::account_taken(&vault, &site, &username, 0) {
+        return Err(format!(
+            "An entry for '{}' with this username already exists.",
+            site
+        ));
     }
 
     vault.entries.push(vault_core::PasswordEntry::new(
@@ -155,6 +158,17 @@ fn update_entry_full(
     let mut vault_path = vault_dir()?;
     vault_path.push("vault.caraxes");
     let mut vault = vault_core::load_vault(&key, vault_path.to_str().unwrap())?;
+
+    let duplicate = vault.entries.iter().find(|e| e.id == id).filter(|e| {
+        !e.username.eq_ignore_ascii_case(&new_username)
+            && vault_core::account_taken(&vault, &e.site, &new_username, id)
+    });
+    if let Some(entry) = duplicate {
+        return Err(format!(
+            "An entry for '{}' with this username already exists.",
+            entry.site
+        ));
+    }
 
     match vault.entries.iter_mut().find(|e| e.id == id) {
         Some(entry) => {

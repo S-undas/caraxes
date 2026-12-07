@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "0.1.0"
+version = "0.1.1"
 description = "Caraxes, a local, encrypted password manager"
 authors = ["S-undas"]
 license = "MIT"

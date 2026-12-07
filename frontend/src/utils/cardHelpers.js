@@ -165,7 +165,8 @@ export function getTheme(key) {
 export function detectNetwork(cardNumber) {
   const digits = cardNumber.replace(/\D/g, "");
   if (/^4/.test(digits)) return "VISA";
-  if (/^5[1-5]/.test(digits) || /^2[2-7]/.test(digits)) return "MASTERCARD";
+  if (/^(5[1-5]|222[1-9]|22[3-9]|2[3-6]|27[01]|2720)/.test(digits))
+    return "MASTERCARD";
   if (/^3[47]/.test(digits)) return "AMEX";
   if (/^6(011|5)/.test(digits)) return "DISCOVER";
   return "CARD";
@@ -182,24 +183,84 @@ export function formatCardNumber(value) {
   return capped.match(/.{1,4}/g)?.join(" ") || capped;
 }
 
-export function validateCard({ cardNumber, expiry, cvv }) {
-  const digits = cardNumber.replace(/\D/g, "");
-  const isAmex = detectNetwork(digits) === "AMEX";
+const NETWORK_LENGTHS = {
+  VISA: {
+    lengths: [13, 16, 19],
+    message: "Visa numbers have 13, 16 or 19 digits.",
+  },
+  MASTERCARD: { lengths: [16], message: "Mastercard numbers have 16 digits." },
+  AMEX: {
+    lengths: [15],
+    message: "American Express numbers have 15 digits.",
+  },
+  DISCOVER: {
+    lengths: [16, 17, 18, 19],
+    message: "Discover numbers have 16 to 19 digits.",
+  },
+  CARD: {
+    lengths: [13, 14, 15, 16, 17, 18, 19],
+    message: "Card number must be 13 to 19 digits.",
+  },
+};
 
-  if (isAmex ? digits.length !== 15 : digits.length < 13) {
-    return isAmex
-      ? "American Express numbers have 15 digits."
-      : "Card number must be 13 to 19 digits.";
+const MAX_EXPIRY_YEARS = 20;
+
+function passesLuhn(digits) {
+  let sum = 0;
+  for (let i = 0; i < digits.length; i++) {
+    let digit = Number(digits[digits.length - 1 - i]);
+    if (i % 2 === 1) digit = digit > 4 ? digit * 2 - 9 : digit * 2;
+    sum += digit;
+  }
+  return sum > 0 && sum % 10 === 0;
+}
+
+function expiryDateError(expiry) {
+  const [month, year] = expiry.split(" / ").map(Number);
+  const today = new Date();
+  const monthsAhead =
+    (2000 + year - today.getFullYear()) * 12 + (month - 1 - today.getMonth());
+
+  if (monthsAhead < 0) return "This expiry date is in the past.";
+  if (monthsAhead > MAX_EXPIRY_YEARS * 12) return "Check the expiry year.";
+  return "";
+}
+
+// Returns the first problem as { field, message }, or null if the card is fine
+export function validateCard({ cardNumber, expiry, cvv, savedExpiry }) {
+  const digits = cardNumber.replace(/\D/g, "");
+  const network = detectNetwork(digits);
+  const isAmex = network === "AMEX";
+
+  if (!NETWORK_LENGTHS[network].lengths.includes(digits.length)) {
+    return { field: "cardNumber", message: NETWORK_LENGTHS[network].message };
+  }
+  if (!passesLuhn(digits)) {
+    return {
+      field: "cardNumber",
+      message: "This card number is not valid. Check it for typos.",
+    };
   }
   if (expiry && !/^(0[1-9]|1[0-2]) \/ \d{2}$/.test(expiry)) {
-    return "Enter the expiry as MM / YY, with a month from 01 to 12.";
+    return {
+      field: "expiry",
+      message: "Enter the expiry as MM / YY, with a month from 01 to 12.",
+    };
+  }
+  // An already saved date is left alone so an expired card can still be edited
+  if (expiry && expiry !== savedExpiry) {
+    const dateError = expiryDateError(expiry);
+    if (dateError) return { field: "expiry", message: dateError };
   }
   if (cvv && cvv.length !== (isAmex ? 4 : 3)) {
-    return isAmex
-      ? "American Express security codes have 4 digits."
-      : "The CVV must be 3 digits.";
+    return {
+      field: "cvv",
+      message: isAmex
+        ? "American Express security codes have 4 digits."
+        : "The CVV must be 3 digits.",
+    };
   }
-  return "";
+  return null;
 }
 
 export function maskCardNumber(cardNumber) {

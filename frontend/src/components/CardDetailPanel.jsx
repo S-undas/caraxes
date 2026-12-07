@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pin, Trash2 } from "lucide-react";
 import {
   CARD_THEMES,
@@ -36,7 +36,7 @@ function CardDetailPanel({
     card ? card.theme || "crimson" : null,
   );
   const [showThemePicker, setShowThemePicker] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
   const [confirmingTrash, setConfirmingTrash] = useState(false);
 
   const snapshot = JSON.stringify([
@@ -60,23 +60,41 @@ function CardDetailPanel({
       : "Default";
   const network = detectNetwork(cardNumber);
 
+  // The field with the problem may be scrolled out of view
+  useEffect(() => {
+    if (!error?.field) return;
+    const field = document.querySelector(".cx-panel .cx-field.is-invalid");
+    field?.querySelector("input").focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "nearest" });
+  }, [error]);
+
+  const errorFor = (field) => (error?.field === field ? error.message : "");
+
+  function change(field, setValue, value) {
+    setValue(value);
+    if (error?.field === field) setError(null);
+  }
+
   function handleExpiryChange(e) {
     let v = e.target.value.replace(/\D/g, "").slice(0, 4);
     if (v.length > 2) v = v.slice(0, 2) + " / " + v.slice(2);
-    setExpiry(v);
+    change("expiry", setExpiry, v);
   }
 
   async function handleSave() {
-    if (!cardNumber.trim() || !cardholderName.trim() || !nickname.trim()) {
-      setError("Card number, cardholder name, and nickname are required.");
-      return;
-    }
-    const invalid = validateCard({ cardNumber, expiry, cvv });
+    const missing = [
+      ["cardNumber", cardNumber, "Card number is required."],
+      ["cardholderName", cardholderName, "Cardholder name is required."],
+      ["nickname", nickname, "Nickname is required."],
+    ].find(([, value]) => !value.trim());
+    const invalid = missing
+      ? { field: missing[0], message: missing[2] }
+      : validateCard({ cardNumber, expiry, cvv, savedExpiry: card?.expiry });
     if (invalid) {
       setError(invalid);
       return;
     }
-    setError("");
+    setError(null);
     const result = await onSave(
       card ? card.id : null,
       cardNumber,
@@ -87,14 +105,17 @@ function CardDetailPanel({
       issuer,
       theme,
     );
-    if (result) setError(result);
+    if (result) {
+      const field = result.startsWith("A card named") ? "nickname" : "";
+      setError({ field, message: result });
+    }
   }
 
   return (
     <SidePanel
       title={card ? "Edit card" : "New card"}
       onClose={onClose}
-      error={error}
+      error={error && !error.field ? error.message : ""}
       footer={
         <>
           <span className="cx-panel__meta">
@@ -139,7 +160,10 @@ function CardDetailPanel({
         label="Card number"
         placeholder="1234 5678 9012 3456"
         value={cardNumber}
-        onChange={(e) => setCardNumber(formatCardNumber(e.target.value))}
+        onChange={(e) =>
+          change("cardNumber", setCardNumber, formatCardNumber(e.target.value))
+        }
+        error={errorFor("cardNumber")}
         autoFocus={!card}
         right={network !== "CARD" && <span className="cx-tag">{network}</span>}
       />
@@ -148,7 +172,10 @@ function CardDetailPanel({
         label="Cardholder name"
         placeholder="Name on card"
         value={cardholderName}
-        onChange={(e) => setCardholderName(e.target.value)}
+        onChange={(e) =>
+          change("cardholderName", setCardholderName, e.target.value)
+        }
+        error={errorFor("cardholderName")}
       />
 
       <div className="cx-fieldrow">
@@ -157,14 +184,20 @@ function CardDetailPanel({
           placeholder="MM / YY"
           value={expiry}
           onChange={handleExpiryChange}
+          error={errorFor("expiry")}
         />
         <PasswordField
           label="CVV"
           placeholder="123"
           value={cvv}
           onChange={(e) =>
-            setCvv(e.target.value.replace(/\D/g, "").slice(0, 4))
+            change(
+              "cvv",
+              setCvv,
+              e.target.value.replace(/\D/g, "").slice(0, 4),
+            )
           }
+          error={errorFor("cvv")}
         />
       </div>
 
@@ -172,7 +205,8 @@ function CardDetailPanel({
         label="Nickname"
         placeholder="e.g., Personal Card"
         value={nickname}
-        onChange={(e) => setNickname(e.target.value)}
+        onChange={(e) => change("nickname", setNickname, e.target.value)}
+        error={errorFor("nickname")}
       />
 
       <TextField

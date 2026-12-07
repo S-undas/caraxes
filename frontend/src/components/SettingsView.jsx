@@ -94,7 +94,7 @@ function SettingsView({ onLock, autoLockMinutes, setAutoLockMinutes }) {
           <SettingRow
             icon={FolderOpen}
             title="Vault folder"
-            description="Back up vault.caraxes, vault.salt and vault.hash together. There is no way to recover a lost master password."
+            description="Everything you save is stored, encrypted, in this folder. To back it up, copy vault.caraxes, vault.salt and vault.hash somewhere safe. A lost master password cannot be recovered."
           >
             <Button variant="ghost" onClick={handleCopyFolder} disabled={!vaultFolder}>
               Copy path

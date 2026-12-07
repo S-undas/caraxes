@@ -15,7 +15,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const DAMAGED_VAULT: &str = "The vault file is damaged and could not be read.";
 const NEWER_VAULT: &str =
     "This vault was saved by a newer version of Caraxes. Please update the app.";
-const VAULT_FORMAT: u32 = 1;
+const VAULT_FORMAT: u32 = 2;
 const VAULT_FILES: [&str; 3] = ["vault.caraxes", "vault.salt", "vault.hash"];
 const CHANGE_MARKER: &str = "vault.change";
 
@@ -434,11 +434,13 @@ pub fn soft_delete_entry(vault: &mut Vault, id: u64) -> bool {
     }
 }
 
-pub fn site_taken(vault: &Vault, site: &str, ignore_id: u64) -> bool {
-    vault
-        .entries
-        .iter()
-        .any(|e| e.id != ignore_id && !e.is_deleted && e.site.eq_ignore_ascii_case(site))
+pub fn account_taken(vault: &Vault, site: &str, username: &str, ignore_id: u64) -> bool {
+    vault.entries.iter().any(|e| {
+        e.id != ignore_id
+            && !e.is_deleted
+            && e.site.trim().eq_ignore_ascii_case(site.trim())
+            && e.username.trim().eq_ignore_ascii_case(username.trim())
+    })
 }
 
 pub fn restore_entry(vault: &mut Vault, id: u64) -> Result<(), String> {
@@ -447,9 +449,12 @@ pub fn restore_entry(vault: &mut Vault, id: u64) -> Result<(), String> {
         .iter()
         .position(|e| e.id == id)
         .ok_or("Entry not found.")?;
-    let site = &vault.entries[index].site;
-    if site_taken(vault, site, id) {
-        return Err(format!("An entry for '{}' already exists.", site));
+    let entry = &vault.entries[index];
+    if account_taken(vault, &entry.site, &entry.username, id) {
+        return Err(format!(
+            "An entry for '{}' with this username already exists.",
+            entry.site
+        ));
     }
     vault.entries[index].is_deleted = false;
     Ok(())

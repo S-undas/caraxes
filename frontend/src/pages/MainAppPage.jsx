@@ -80,6 +80,11 @@ function MainAppPage({
   const mainRef = useRef(null);
   const editingEntry = entries.find((e) => e.id === editingId) || null;
 
+  function accountName(id) {
+    const entry = entries.find((e) => e.id === id);
+    return entry ? `${entry.site} (${entry.username})` : "This item";
+  }
+
   function handleNavigate(view) {
     if (view === activeView) return;
     setSearch("");
@@ -200,7 +205,7 @@ function MainAppPage({
         <ConfirmModal
           isOpen={!!confirmingDelete}
           question="Move to Trash?"
-          message="This item will be moved to Trash. You can restore it later."
+          message={`${accountName(confirmingDelete)} will be moved to Trash. You can restore it later.`}
           confirmLabel="Move to Trash"
           onConfirm={onConfirmSoftDelete}
           onCancel={() => setConfirmingDelete(null)}
@@ -209,7 +214,7 @@ function MainAppPage({
         <ConfirmModal
           isOpen={!!confirmingPermanentDelete}
           question="Delete Permanently?"
-          message="This action cannot be undone."
+          message={`${accountName(confirmingPermanentDelete)} will be deleted. This action cannot be undone.`}
           confirmLabel="Delete Forever"
           onConfirm={onConfirmPermanentDelete}
           onCancel={() => setConfirmingPermanentDelete(null)}

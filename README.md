@@ -20,42 +20,45 @@ This version is built for Windows 10 and 11 (64-bit). There are no Mac or Linux 
 
 | File | What it is |
 | --- | --- |
-| `Caraxes_x.y.z_x64-setup.exe` | The desktop app. Run it to install. |
-| `caraxes-cli.exe` | Optional command-line tool for passwords. Nothing to install. |
+| `Caraxes_<version>_x64-setup.exe` | The desktop app. Run it to install. |
+| `caraxes-cli.exe` | Optional command-line tool for passwords. See [Command line](#command-line). |
 
 The installer is not code-signed, so Windows SmartScreen may show a warning. Choose **More info**, then **Run anyway**.
 
-The app and the command-line tool are separate downloads, and neither needs the other. When both are installed, they share the same vault and master password on that computer.
+The app and the command-line tool work on their own. On the same computer, they share one vault and master password.
 
 ## Vault and backups
 
 The vault is stored in the `.caraxes` folder inside the user folder, for example `C:\Users\name\.caraxes`. Settings shows the exact path and has a button to copy it.
 
-The folder holds three files, all of which are required:
-
-- `vault.caraxes`: the encrypted data
-- `vault.salt`
-- `vault.hash`
-
-To back up, copy the three files somewhere safe. To restore or move to another computer, put them back in `.caraxes` while Caraxes is closed.
+To back up, copy `vault.caraxes`, `vault.salt` and `vault.hash` somewhere safe. All three are required. To restore or move to another computer, put them back in `.caraxes` while Caraxes is closed.
 
 **A lost master password cannot be recovered.** There is no reset option, and without the password the vault cannot be opened.
 
 ## Command line
 
+An optional tool that only handles passwords. Notes, cards and identities stay in the vault untouched and are available in the app.
+
+Run this once, from the folder that holds the download:
+
 ```
-caraxes-cli init                 create a vault
-caraxes-cli add                  add a password
-caraxes-cli list                 list site names
-caraxes-cli list-full            list everything, passwords included
-caraxes-cli get <site>           show one entry
-caraxes-cli update <site>        change a password
-caraxes-cli delete <site>        delete an entry for good
+.\caraxes-cli.exe install
 ```
 
-The command-line tool only handles passwords. Notes, cards and identities stay in the vault untouched and are only available in the app. Unlike the app, `delete` removes the entry immediately instead of moving it to Trash.
+After that, `caraxes` works in any new terminal, from any folder. Create a vault with `caraxes init`, unless the app already made one.
 
-To run it from any terminal, place `caraxes-cli.exe` in a folder that is on the `PATH`.
+Commands can be run one at a time, such as `caraxes list`. Or run `caraxes` on its own to enter the master password once, then type commands until `exit`:
+
+```
+add                  add a password
+list                 list site names
+list-full            list everything, passwords included
+get <site>           show the entries for a site
+update <site>        change a password
+delete <site>        delete an entry for good
+```
+
+`caraxes uninstall` removes the command and leaves the vault as it is.
 
 ## Security
 
