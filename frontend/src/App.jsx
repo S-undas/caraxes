@@ -7,6 +7,7 @@ import AuthCard from "./components/AuthCard";
 import VaultCreatedPage from "./pages/VaultCreatedPage";
 import "./styles/index.css";
 import { useToast } from "./components/ui/toastContext";
+import { useInterfaceSize } from "./utils/interfaceSize";
 
 const AUTO_LOCK_KEY = "caraxes.autoLockMinutes";
 const AUTO_LOCK_VALUES = [0, 1, 5, 15];
@@ -20,6 +21,7 @@ function loadAutoLock() {
 
 function App() {
   const toast = useToast();
+  const interfaceSize = useInterfaceSize();
   const [vaultExists, setVaultExists] = useState(null);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -568,6 +570,7 @@ function App() {
         setConfirmingPermanentDelete={setConfirmingPermanentDelete}
         autoLockMinutes={autoLockMinutes}
         setAutoLockMinutes={handleAutoLockChange}
+        interfaceSize={interfaceSize}
         onAdd={handleAdd}
         onUpdate={handleUpdate}
         onDelete={handleDelete}

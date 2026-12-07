@@ -1,12 +1,20 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import { Lock, Clock, KeyRound, FolderOpen, Settings as SettingsIcon } from "lucide-react";
+import {
+  Lock,
+  Clock,
+  KeyRound,
+  FolderOpen,
+  ZoomIn,
+  Settings as SettingsIcon,
+} from "lucide-react";
 import PageHeader from "./ui/PageHeader";
 import Button from "./ui/Button";
 import Select from "./ui/Select";
 import ChangePasswordModal from "./ChangePasswordModal";
 import { useToast } from "./ui/toastContext";
+import { INTERFACE_SIZES } from "../utils/interfaceSize";
 
 const AUTO_LOCK_OPTIONS = [
   { value: "1", label: "1 minute" },
@@ -30,7 +38,12 @@ function SettingRow({ icon: Icon, title, description, children }) {
   );
 }
 
-function SettingsView({ onLock, autoLockMinutes, setAutoLockMinutes }) {
+function SettingsView({
+  onLock,
+  autoLockMinutes,
+  setAutoLockMinutes,
+  interfaceSize,
+}) {
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [vaultFolder, setVaultFolder] = useState("");
   const toast = useToast();
@@ -84,6 +97,35 @@ function SettingsView({ onLock, autoLockMinutes, setAutoLockMinutes }) {
             <Button variant="ghost" onClick={() => setShowChangePassword(true)}>
               Change password
             </Button>
+          </SettingRow>
+        </div>
+      </section>
+
+      <section className="cx-settings" aria-label="Display">
+        <h2 className="cx-settings__title">Display</h2>
+        <div className="cx-settings__group">
+          <SettingRow
+            icon={ZoomIn}
+            title="Interface size"
+            description="Zoom the app in or out. Shortcuts: Ctrl +, Ctrl −, and Ctrl 0 to reset."
+          >
+            <Select
+              label="Interface size"
+              value={String(interfaceSize.chosen ?? "auto")}
+              onChange={(value) =>
+                interfaceSize.setChosen(value === "auto" ? null : Number(value))
+              }
+              options={[
+                {
+                  value: "auto",
+                  label: `Automatic (${interfaceSize.automatic}%)`,
+                },
+                ...INTERFACE_SIZES.map((size) => ({
+                  value: String(size),
+                  label: `${size}%`,
+                })),
+              ]}
+            />
           </SettingRow>
         </div>
       </section>

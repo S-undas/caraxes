@@ -34,6 +34,7 @@ function MainAppPage({
   setConfirmingPermanentDelete,
   autoLockMinutes,
   setAutoLockMinutes,
+  interfaceSize,
   onAdd,
   onUpdate,
   onDelete,
@@ -190,6 +191,7 @@ function MainAppPage({
               onLock={onLock}
               autoLockMinutes={autoLockMinutes}
               setAutoLockMinutes={setAutoLockMinutes}
+              interfaceSize={interfaceSize}
             />
           )}
         </main>

@@ -14,18 +14,11 @@ Caraxes keeps:
 
 ## Download
 
-Get the latest files from the [Releases](https://github.com/S-undas/caraxes/releases) page.
+Get the latest `Caraxes_<version>_x64-setup.exe` from the [Releases](https://github.com/S-undas/caraxes/releases) page and run it. It installs the desktop app and offers the optional [command-line tool](#command-line).
 
 This version is built for Windows 10 and 11 (64-bit). There are no Mac or Linux downloads yet.
 
-| File | What it is |
-| --- | --- |
-| `Caraxes_<version>_x64-setup.exe` | The desktop app. Run it to install. |
-| `caraxes-cli.exe` | Optional command-line tool for passwords. See [Command line](#command-line). |
-
 The installer is not code-signed, so Windows SmartScreen may show a warning. Choose **More info**, then **Run anyway**.
-
-The app and the command-line tool work on their own. On the same computer, they share one vault and master password.
 
 ## Vault and backups
 
@@ -39,13 +32,7 @@ To back up, copy `vault.caraxes`, `vault.salt` and `vault.hash` somewhere safe. 
 
 An optional tool that only handles passwords. Notes, cards and identities stay in the vault untouched and are available in the app.
 
-Run this once, from the folder that holds the download:
-
-```
-.\caraxes-cli.exe install
-```
-
-After that, `caraxes` works in any new terminal, from any folder. Create a vault with `caraxes init`, unless the app already made one.
+To set it up, choose **Yes** when the installer asks. To add it later, run the installer again. After that, `caraxes` works in any new terminal, from any folder, and shares the vault and master password with the app. Create a vault with `caraxes init`, unless the app already made one.
 
 Commands can be run one at a time, such as `caraxes list`. Or run `caraxes` on its own to enter the master password once, then type commands until `exit`:
 

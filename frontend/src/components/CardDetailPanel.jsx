@@ -32,9 +32,12 @@ function CardDetailPanel({
   const [cvv, setCvv] = useState(card ? card.cvv : "");
   const [nickname, setNickname] = useState(card ? card.nickname : "");
   const [issuer, setIssuer] = useState(card ? card.issuer : "");
-  const [manualTheme, setManualTheme] = useState(
-    card ? card.theme || "crimson" : null,
-  );
+  const [manualTheme, setManualTheme] = useState(() => {
+    if (!card) return null;
+    const saved = card.theme || "crimson";
+    const automatic = getAutoTheme(card.issuer, card.card_number).theme;
+    return saved === automatic ? null : saved;
+  });
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [error, setError] = useState(null);
   const [confirmingTrash, setConfirmingTrash] = useState(false);
